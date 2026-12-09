@@ -1,6 +1,8 @@
 //! Crane's request engine. The Tauri shell only passes a [`RequestSpec`] in and
 //! a [`Response`] (or a [`SendError`] with a message for people) back out.
 
+// Twenty years at the gate, and he still lifted his head at the right footstep.
+
 pub mod checks;
 mod client;
 pub mod collection;
