@@ -103,12 +103,31 @@ async function call<T>(command: string, args: Record<string, unknown>, fallback:
   }
 }
 
-/** Variables are filled in by Rust, which also hides echoed secrets in the answer. */
-export const sendRequest = (spec: RequestSpec, envId: string | null = null, confirmed = false, expect: string[] = []) =>
-  call<Response>('send_request', { spec, envId, confirmed, expect }, async () => {
-    const res = await sendFromBrowser(preview.resolve(spec, envId, confirmed))
-    return expect.length ? { ...res, checks: preview.checkAll(expect, res) } : res
-  })
+let nextSendId = 1
+
+/**
+ * Variables are filled in by Rust, which also hides echoed secrets in the answer.
+ * Aborting `signal` makes Rust drop the request, and this then rejects.
+ */
+export async function sendRequest(
+  spec: RequestSpec,
+  envId: string | null = null,
+  confirmed = false,
+  expect: string[] = [],
+  signal?: AbortSignal,
+): Promise<Response> {
+  const sendId = nextSendId++
+  const cancel = () => void call<void>('cancel_send', { sendId }, async () => undefined)
+  signal?.addEventListener('abort', cancel)
+  try {
+    return await call<Response>('send_request', { sendId, spec, envId, confirmed, expect }, async () => {
+      const res = await sendFromBrowser(preview.resolve(spec, envId, confirmed), signal)
+      return expect.length ? { ...res, checks: preview.checkAll(expect, res) } : res
+    })
+  } finally {
+    signal?.removeEventListener('abort', cancel)
+  }
+}
 
 export const listEnvironments = () => call<EnvList>('list_environments', {}, async () => preview.list())
 
@@ -118,7 +137,7 @@ export const saveEnvironments = (file: EnvFile) => call<EnvList>('save_environme
 export const setSecret = (envId: string, name: string, value: string) =>
   call<EnvList>('set_secret', { envId, name, value }, async () => preview.setSecret(envId, name, value))
 
-async function sendFromBrowser({ spec, secrets }: { spec: RequestSpec; secrets: [string, string][] }): Promise<Response> {
+async function sendFromBrowser({ spec, secrets }: { spec: RequestSpec; secrets: [string, string][] }, signal?: AbortSignal): Promise<Response> {
   const url = /^https?:\/\//i.test(spec.url.trim()) ? spec.url.trim() : `https://${spec.url.trim()}`
   const started = performance.now()
   let res: globalThis.Response
@@ -127,6 +146,7 @@ async function sendFromBrowser({ spec, secrets }: { spec: RequestSpec; secrets: 
       method: spec.method,
       headers: spec.headers.filter((h) => h.name.trim()).map((h) => [h.name, h.value]),
       body: spec.body || undefined,
+      signal,
     })
   } catch {
     throw 'The browser preview could not reach that address (it may block other sites). Run the app with `npm run tauri dev` to send anywhere.'

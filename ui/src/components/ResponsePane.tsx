@@ -78,7 +78,7 @@ export function ResponsePane({ res }: { res: Response }) {
         ) : (
           <>
             {res.truncated && <p className="help">This body is big, so only the first part is shown. The size above is the whole body.</p>}
-            <BodyView body={res.body} contentType={contentType} />
+            <BodyView body={res.body} contentType={contentType} truncated={res.truncated} />
           </>
         )
       ) : (

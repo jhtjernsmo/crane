@@ -4,6 +4,15 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Find in the answer (Ctrl+F) with a match count, copy the whole body, wrap long lines, and fold JSON objects and arrays.
+- Cancel a request that is on its way. Crane drops it and closes the connection.
+- Answers with more than 2000 lines draw only the lines in view.
+
+### Fixed
+- Opening another request no longer leaves the previous request's answer on screen. Each request keeps its own answer while Crane is open.
+- JSON answers show numbers as the server sent them. Ids above 9007199254740991 were rounded on screen, and repeated keys were left out.
+
 ## [0.1.3] - 2026-11-11
 
 ### Added

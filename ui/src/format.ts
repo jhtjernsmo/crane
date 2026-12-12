@@ -1,5 +1,6 @@
 // Small helpers for showing a response. Pure functions, tested in format.test.ts.
 import type { Header } from './api'
+import { indentJson } from './jsonText'
 
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`
@@ -29,7 +30,8 @@ export function prettyBody(body: string, contentType = ''): { text: string; json
   const looksJson = /json/i.test(contentType) || /^\s*[[{]/.test(body)
   if (!looksJson) return { text: body, json: false }
   try {
-    return { text: JSON.stringify(JSON.parse(body), null, 2), json: true }
+    JSON.parse(body)
+    return { text: indentJson(body), json: true }
   } catch {
     return { text: body, json: false }
   }

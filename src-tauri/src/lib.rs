@@ -6,6 +6,7 @@
 //! never back: the UI learns only which secrets have a value.
 
 mod boxes;
+mod sends;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -36,6 +37,8 @@ pub struct AppState {
     collection: Mutex<Option<Collection>>,
     settings_path: PathBuf,
     history_path: PathBuf,
+    /// Requests on their way, by the id the UI gave them.
+    sends: sends::Sends,
     /// The organisation's rules (crane_core::policy), read once at start.
     pub(crate) policy: Arc<crane_core::policy::Policy>,
 }
@@ -305,14 +308,27 @@ struct SendResult {
 /// Errors cross to the UI as the plain sentences from `SendError`, with any
 /// secret values in them hidden. `expect` lines are checked before secrets
 /// are hidden in the answer, so a check can compare with `{{token}}`.
+/// `send_id` is the UI's own number for this send, for `cancel_send`.
 #[tauri::command]
 async fn send_request(
     state: State<'_, AppState>,
+    send_id: u64,
     spec: RequestSpec,
     env_id: Option<String>,
     confirmed: bool,
     expect: Option<Vec<String>>,
 ) -> Result<SendResult, String> {
+    let work = send_now(&state, spec, env_id, confirmed, expect);
+    state.sends.run(send_id, work).await.unwrap_or_else(|| Err("Cancelled.".to_string()))
+}
+
+/// Stops a request that is on its way. The server may already have read it.
+#[tauri::command]
+fn cancel_send(state: State<'_, AppState>, send_id: u64) {
+    state.sends.cancel(send_id);
+}
+
+async fn send_now(state: &AppState, spec: RequestSpec, env_id: Option<String>, confirmed: bool, expect: Option<Vec<String>>) -> Result<SendResult, String> {
     let env = env_id.and_then(|id| state.envs().get(&id).cloned());
     if let Some(e) = &env
         && e.production
@@ -393,12 +409,14 @@ pub fn run() {
                 collection: Mutex::new(collection),
                 settings_path,
                 history_path,
+                sends: sends::Sends::default(),
                 policy,
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             send_request,
+            cancel_send,
             list_environments,
             save_environments,
             set_secret,

@@ -47,6 +47,17 @@ Each environment can have its own network settings:
 - **Skip certificate checks:** for local development only. Production environments refuse it, and an organisation can turn it off.
 - **Proxy:** the system's settings, none, or your own (HTTP, HTTPS or SOCKS5), with a `{{secret}}` for its password.
 
+## Reading the answer
+
+- Each request keeps its own answer while Crane is open. Open another request and you see that one's answer, or nothing if it was not sent yet.
+- **Find** (Ctrl+F) marks every match. Enter goes to the next one, Shift+Enter to the one before. A match inside a folded part opens it.
+- **Fold** objects and arrays with the arrow in the margin, or all at once.
+- **Wrap** breaks long lines. It is off for bodies with more than 2000 lines.
+- **Copy** takes the whole body as shown, also the folded parts. An answer over 2 MB is cut, and only the shown part is copied.
+- JSON is indented, but numbers and text stand exactly as the server sent them, so long ids are not rounded.
+
+**Cancel** stops a request that takes too long and closes the connection. The server may already have received it, so check before sending a POST again.
+
 ## Timing and history
 
 The answer shows where the time went: name lookup, connect + TLS, waiting for the server, and download. Every send opens a fresh connection, so the numbers are not flattered by a reused one.
