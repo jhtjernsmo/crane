@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Report, type Response, runCollection, sendRequest } from './api'
 import { type Ask, AskDialog } from './components/AskDialog'
 import { CollectionTree } from './components/CollectionTree'
@@ -60,11 +60,27 @@ export default function App() {
   const [naming, setNaming] = useState<string | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [view, setView] = useState<'requests' | 'containers'>('requests')
-  const [report, setReport] = useState<Report | null>(null)
+  const [report, setReport] = useState<{ run: number; result: Report; envName: string | null } | null>(null)
   const [running, setRunning] = useState(false)
   const [runProblem, setRunProblem] = useState<string | null>(null)
   const closeAsk = useCallback(() => setAsk(null), [])
+  const runs = useRef(0)
+  const envsDirty = useRef(false)
+  const markEnvsDirty = useCallback((dirty: boolean) => {
+    envsDirty.current = dirty
+  }, [])
   const closeEnvs = useCallback(() => setEditingEnvs(false), [])
+  /** Leaves the environments page for `then`, asking first if something there is not saved. */
+  const leaveEnvs = useCallback((then: () => void) => {
+    const go = () => {
+      setEditingEnvs(false)
+      then()
+    }
+    if (!envsDirty.current) return go()
+    setAsk({ title: 'Discard your changes?', text: 'The environments have changes that are not saved.', yes: 'Discard', danger: true, onYes: go })
+  }, [])
+  const backFromEnvs = useCallback(() => leaveEnvs(() => undefined), [leaveEnvs])
+  const goTo = (next: 'requests' | 'containers') => (editingEnvs ? leaveEnvs(() => setView(next)) : setView(next))
   const cancelConfirm = useCallback(() => setConfirming(false), [])
   const spec = useMemo(() => buildSpec(draft), [draft])
   const varNames = useMemo(() => findVars(spec.url, spec.body, ...spec.headers.flatMap((h) => [h.name, h.value])), [spec])
@@ -93,7 +109,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const busy = editingEnvs || confirming || ask !== null || col.review !== null || view !== 'requests'
+      const busy = editingEnvs || confirming || ask !== null || col.review !== null || view !== 'requests' || report !== null
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !busy) {
         e.preventDefault()
         void send()
@@ -105,16 +121,20 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [send, editingEnvs, confirming, ask, col, view])
+  }, [send, editingEnvs, confirming, ask, col, view, report])
 
   /** Opens a file, asking first if that would throw away unsaved changes. */
   const openFile = (path: string) => {
-    if (col.open?.path === path) return
+    const load = () => {
+      setReport(null)
+      void col.load(path)
+    }
+    if (col.open?.path === path) return setReport(null)
     if (col.dirty && col.open) {
-      setAsk({ title: 'Discard your changes?', text: `${col.open.saved.name} has changes that are not saved.`, yes: 'Discard', danger: true, onYes: () => void col.load(path) })
+      setAsk({ title: 'Discard your changes?', text: `${col.open.saved.name} has changes that are not saved.`, yes: 'Discard', danger: true, onYes: load })
       return
     }
-    void col.load(path)
+    load()
   }
 
   const runAll = async (confirmed = false) => {
@@ -123,10 +143,13 @@ export default function App() {
       setAsk({ title: `Run every request against ${env.name}?`, text: `${env.name} is marked as production. Requests that change data will change real data.`, yes: `Run against ${env.name}`, danger: true, onYes: () => void runAll(true) })
       return
     }
+    setReport(null)
     setRunning(true)
     setRunProblem(null)
     try {
-      setReport(await runCollection(env?.id ?? null, confirmed))
+      const result = await runCollection(env?.id ?? null, confirmed)
+      runs.current += 1
+      setReport({ run: runs.current, result, envName: env?.name ?? null })
     } catch (e) {
       setRunProblem((e as Error).message)
     }
@@ -137,19 +160,27 @@ export default function App() {
     setAsk({ title: `Delete ${name}?`, text: `${path} is removed from the folder. If it is in git, you can get it back from there.`, yes: 'Delete', danger: true, onYes: () => void col.remove(path) })
 
   const reopen = (s: Sent) => {
+    setReport(null)
     setDraft((now) => reopenDraft(s.draft, now))
     answers.show(col.open?.path, s)
   }
 
+  const closeReport = () => setReport(null)
+  const startNew = () => {
+    setReport(null)
+    col.newRequest()
+  }
+  const onRequest = view === 'requests' && !editingEnvs && !report
+
   return (
-    <div className="app">
+    <div className="app" data-band={onRequest ? draft.method : undefined}>
       <header data-tauri-drag-region className={IS_MAC ? 'mac' : undefined}>
         <div className="brand" data-tauri-drag-region><Logo />CRANE</div>
-        <div className="seg views" role="tablist" aria-label="View">
-          <button role="tab" aria-selected={view === 'requests'} onClick={() => setView('requests')}>Requests</button>
-          <button role="tab" aria-selected={view === 'containers'} onClick={() => setView('containers')}>Containers</button>
+        <div className="views" role="tablist" aria-label="View">
+          <button role="tab" aria-selected={!editingEnvs && view === 'requests'} onClick={() => goTo('requests')}>Requests</button>
+          <button role="tab" aria-selected={!editingEnvs && view === 'containers'} onClick={() => goTo('containers')}>Containers</button>
         </div>
-        <EnvPicker envs={envs} onEdit={() => setEditingEnvs(true)} />
+        <EnvPicker envs={envs} editing={editingEnvs} onEdit={() => setEditingEnvs(true)} />
         {(policy.source || policy.problem) && (
           <span
             className={`managed ${policy.problem ? 'broken' : ''}`}
@@ -161,7 +192,7 @@ export default function App() {
         {update.version && (
           <button
             type="button"
-            className="update push"
+            className="update"
             onClick={() => void update.install()}
             disabled={update.progress !== null}
             title={update.problem ?? `Crane ${update.version} is out. It is checked against Crane's signing key before it installs, then Crane restarts.`}
@@ -169,7 +200,7 @@ export default function App() {
             {update.problem ? 'Update failed, try again' : update.progress === null ? `Update to ${update.version}` : `Updating ${update.progress}%`}
           </button>
         )}
-        <div className={`seg${update.version ? '' : ' push'}`} role="radiogroup" aria-label="Theme">
+        <div className="seg" role="radiogroup" aria-label="Theme">
           {THEMES.map((t) => (
             <button key={t} role="radio" aria-checked={theme === t} onClick={() => setTheme(t)}>{t}</button>
           ))}
@@ -177,24 +208,43 @@ export default function App() {
         <WindowControls />
       </header>
 
-      {view === 'containers' ? (
+      {editingEnvs ? (
+        <EnvEditor
+          envs={envs}
+          onClose={closeEnvs}
+          onLeave={backFromEnvs}
+          onDirty={markEnvsDirty}
+          insecureOff={policy.allowInsecureTls ? null : refusal(policy, 'Skipping certificate checks')}
+        />
+      ) : view === 'containers' ? (
         <ContainersPage
           envId={envs.active?.id ?? null}
           envName={envs.active?.name ?? null}
           onAsk={setAsk}
           onUseAddress={(url) => {
+            setReport(null)
             setDraft((d) => ({ ...d, url }))
             setView('requests')
           }}
         />
       ) : (
         <>
+        {!report && (
+          <RequestBar
+            method={draft.method}
+            url={draft.url}
+            sending={sending}
+            onMethod={(method) => setDraft((d) => ({ ...d, method }))}
+            onUrl={(url) => setDraft((d) => ({ ...d, url }))}
+            onSend={() => void send()}
+          />
+        )}
         <aside>
           <div className="side-tabs" role="tablist" aria-label="Sidebar">
-            <button role="tab" aria-selected={side === 'requests'} onClick={() => setSide('requests')} className="lbl">Saved</button>
-            <button role="tab" aria-selected={side === 'history'} onClick={() => setSide('history')} className="lbl">History</button>
+            <button role="tab" aria-selected={side === 'requests'} onClick={() => setSide('requests')}>Saved</button>
+            <button role="tab" aria-selected={side === 'history'} onClick={() => setSide('history')}>History</button>
           </div>
-          {side === 'requests' && <CollectionTree col={col} onOpen={openFile} onDelete={askDelete} onRunAll={() => void runAll()} running={running} onSaveIn={setNaming} />}
+          {side === 'requests' && <CollectionTree col={{ ...col, newRequest: startNew }} onOpen={openFile} onDelete={askDelete} onRunAll={() => void runAll()} running={running} onSaveIn={setNaming} />}
           {side === 'requests' && col.problem && !col.review && <p className="problem small side-problem" role="alert">{col.problem}</p>}
           {side === 'history' && (
             <HistoryList
@@ -207,50 +257,42 @@ export default function App() {
           )}
         </aside>
 
+        {report ? (
+          <RunReport key={report.run} report={report.result} envName={report.envName} onOpen={openFile} onAgain={() => void runAll()} onClose={closeReport} />
+        ) : (
         <main>
-          <section>
-            <div className="lbl"><span className="num">01</span>Request</div>
+          <section aria-label="Request">
             <FileBar key={naming ?? 'file'} col={col} naming={naming} onNaming={setNaming} />
-            <RequestBar
-              method={draft.method}
-              url={draft.url}
-              sending={sending}
-              onMethod={(method) => setDraft((d) => ({ ...d, method }))}
-              onUrl={(url) => setDraft((d) => ({ ...d, url }))}
-              onSend={() => void send()}
-            />
             <VarLine names={varNames} envs={envs} onEdit={() => setEditingEnvs(true)} />
             {envs.problem && <p className="problem small" role="alert">{envs.problem}</p>}
             <RequestEditor draft={draft} onChange={setDraft} />
-            {history.items.length === 0 && <StartHint onPick={(method, url) => setDraft((d) => ({ ...d, method, url }))} />}
+            {history.items.length === 0 && !col.open && <StartHint onPick={(method, url) => setDraft((d) => ({ ...d, method, url }))} />}
           </section>
-          <section>
-            <div className="lbl"><span className="num">02</span>Response</div>
+          <section aria-label="Response">
             {running && <p className="quiet">Running every request…</p>}
-          {runProblem && <p className="problem" role="alert">{runProblem}</p>}
-          {report && !running && <RunReport report={report} onOpen={(p) => openFile(p)} onClose={() => setReport(null)} />}
-            {pending && !report && <Waiting key={pending.startedAt} since={pending.startedAt} onCancel={() => pending.abort.abort()} />}
+            {runProblem && <p className="problem" role="alert">{runProblem}</p>}
+            {pending && <Waiting key={pending.startedAt} since={pending.startedAt} onCancel={() => pending.abort.abort()} />}
             {!sending && current?.error === CANCELLED && <p className="help" role="status">{CANCELLED}</p>}
             {!sending && current?.error && current.error !== CANCELLED && (
               <div className="problem" role="alert">
                 <b>Not sent.</b> {current.error}
               </div>
             )}
-            {!sending && !report && current?.res && <ResponsePane key={current.id} res={current.res} />}
+            {!sending && current?.res && <ResponsePane key={current.id} res={current.res} />}
             {!sending && current && !current.res && !current.error && current.summary && (
               <p className="help">
                 This was sent in an earlier session{current.summary.status ? ` and answered ${current.summary.status}` : ''}. Crane keeps only a summary, never the
                 answer itself. Send it again to see the answer.
               </p>
             )}
-            {!sending && !current && !report && !running && <p className="quiet">The answer shows up here.</p>}
+            {!sending && !current && !running && <p className="quiet nothing-yet">The answer shows up here.</p>}
           </section>
         </main>
+        )}
         </>
       )}
       {ask && <AskDialog ask={ask} onClose={closeAsk} />}
       {col.review && <SecretReview key={col.review.path + col.review.findings.length} col={col} envs={envs} canSaveAnyway={policy.allowSavingSecrets} />}
-      {editingEnvs && <EnvEditor envs={envs} onClose={closeEnvs} insecureOff={policy.allowInsecureTls ? null : refusal(policy, 'Skipping certificate checks')} />}
       {confirming && envs.active && (
         <ConfirmSend env={envs.active.name} method={spec.method} url={spec.url} onSend={() => void send(true)} onCancel={cancelConfirm} />
       )}

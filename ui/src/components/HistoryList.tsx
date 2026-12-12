@@ -22,7 +22,7 @@ export function HistoryList({ history, shownId, onReopen, onClear, off }: { hist
       <ul className="history">
         {history.items.map((s) => (
           <li key={s.id}>
-            <button className={shownId === s.id ? 'sel' : ''} onClick={() => onReopen(s)} title={s.draft.url}>
+            <button className={shownId === s.id ? `sel c-${s.draft.method}` : ''} onClick={() => onReopen(s)} title={s.draft.url}>
               <span className={`m m-${s.draft.method}`}>{s.draft.method}</span>
               <span className="u">{s.draft.url.replace(/^https?:\/\//, '')}</span>
               <span className="meta">

@@ -4,7 +4,9 @@ import { formatBytes } from '../format'
 import { type Row, row } from '../request'
 import type { Boxes } from '../useBoxes'
 import type { Ask } from './AskDialog'
+import { Band } from './Band'
 import { KeyValueTable } from './KeyValueTable'
+import { LooseContainers, StackYard } from './Yard'
 
 /** Ports below 1024 need special rights on the host, so 80 becomes 8080. */
 export const hostPortFor = (p: number) => (p < 1024 ? 8000 + p : p)
@@ -30,7 +32,7 @@ function PullForm({ boxes }: { boxes: Boxes }) {
       {p && (
         <div className="pull-progress" role="status">
           <span className="small">{p.progress?.step ?? 'Starting'} {p.name}{pct !== null && ` ${pct}%`}</span>
-          <div className="bar"><b className="down" style={{ width: `${pct ?? 5}%` }} /></div>
+          <div className="beam"><b className="down" style={{ width: `${pct ?? 5}%` }} /></div>
         </div>
       )}
     </form>
@@ -67,7 +69,7 @@ function RunForm({ boxes, image, onDone }: { boxes: Boxes; image: ImageView; onD
       }}
     >
       <div className="row-gap">
-        <h3 className="lbl">Run {image.name}</h3>
+        <h2>Run {image.name}</h2>
         <button type="button" className="link push" onClick={onDone}>Cancel</button>
       </div>
       <label className="net-field">
@@ -95,58 +97,49 @@ function RunForm({ boxes, image, onDone }: { boxes: Boxes; image: ImageView; onD
   )
 }
 
-function StackPanel({ boxes, envName, envId }: { boxes: Boxes; envName: string | null; envId: string | null }) {
-  const st = boxes.stack
-  if (!st) return null
-  if (!st.exists) {
-    return (
-      <div className="stack-panel quiet-panel">
-        <p className="small quiet">
-          A collection can describe the services it needs in a <span className="mono">crane.toml</span>, and Crane starts them together. Open a folder under Saved first.
-        </p>
-        <button type="button" className="link" onClick={() => void boxes.createStack()}>Create crane.toml in the open folder</button>
-      </div>
-    )
-  }
-  const starting = boxes.starting
-  return (
-    <div className="stack-panel" aria-label="Stack">
-      <div className="row-gap">
-        <h3 className="lbl">Stack · {st.name}</h3>
-        <span className="small quiet">from crane.toml</span>
-        <span className="push" />
-        {st.running ? (
-          <button type="button" className="btn-quiet" onClick={() => void boxes.stackDown()}>Stop stack</button>
-        ) : (
-          <button type="button" className="btn-main small-btn" disabled={starting !== null || st.problem !== null} onClick={() => void boxes.stackUp(envId)}>
-            {starting ? 'Starting…' : 'Start stack'}
-          </button>
-        )}
-      </div>
-      {st.problem && <p className="problem small">{st.problem}</p>}
-      <table className="stack-services">
-        <tbody>
-          {st.services.map((s) => (
-            <tr key={s.name}>
-              <td className="mono">{s.name}</td>
-              <td className="mono quiet">{s.image}</td>
-              <td className="mono small">{s.ports.join(', ')}</td>
-              <td className="small quiet">{starting?.[s.name] ?? (s.dependsOn.length ? `after ${s.dependsOn.join(', ')}` : '')}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!st.running && <p className="small quiet">Variables in its env come from {envName ? <b>{envName}</b> : 'the environment you pick at the top'}.</p>}
-    </div>
-  )
-}
-
 function Logs({ text }: { text: string }) {
   const box = useRef<HTMLPreElement>(null)
   useEffect(() => {
     if (box.current) box.current.scrollTop = box.current.scrollHeight
   }, [text])
   return <pre className="code logs" ref={box} aria-label="Container log">{text || 'Nothing written yet.'}</pre>
+}
+
+function NoStack({ onCreate }: { onCreate: () => void }) {
+  return (
+    <div className="start">
+      <p>
+        A collection can describe the services it needs in a <span className="mono">crane.toml</span>, and Crane starts them together. Open a folder under Saved first.
+      </p>
+      <button type="button" className="link" onClick={onCreate}>Create crane.toml in the open folder</button>
+    </div>
+  )
+}
+
+function ImageList({ boxes, onRun, onAsk }: { boxes: Boxes; onRun: (i: ImageView) => void; onAsk: (a: Ask) => void }) {
+  const askRemove = (i: ImageView) =>
+    onAsk({ title: `Remove ${i.name}?`, text: 'The image is deleted from this computer. You can pull it again.', yes: 'Remove', danger: true, onYes: () => void boxes.removeImage(i.name) })
+  const images = boxes.status?.images
+  return (
+    <aside>
+      <h2 className="pad side-title">Images</h2>
+      <PullForm boxes={boxes} />
+      {images?.length === 0 && <p className="quiet small pad">Pull an image to start, like postgres:16-alpine or redis:7.</p>}
+      <ul className="images">
+        {images?.map((i) => (
+          <li key={i.name} className="leaf">
+            <button type="button" onClick={() => onRun(i)} title={`Run ${i.name}`}>
+              <span className="u mono">{i.name}</span>
+              <span className="meta">{formatBytes(i.size)}{i.exposedPorts.length > 0 && `, port ${i.exposedPorts.join(', ')}`}</span>
+            </button>
+            <button type="button" className="del-file" aria-label={`Remove ${i.name}`} title="Remove image" onClick={() => askRemove(i)}>
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" strokeWidth="1.5" /></svg>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  )
 }
 
 export function ContainersView({ boxes, onUseAddress, onAsk, envId, envName }: {
@@ -160,86 +153,54 @@ export function ContainersView({ boxes, onUseAddress, onAsk, envId, envName }: {
   const s = boxes.status
   if (s && !s.available) {
     return (
-      <main className="boxes-off">
-        <section>
-          <div className="lbl"><span className="num">03</span>Containers</div>
-          <p className="help">{s.problem ?? 'Containers are not available here.'}</p>
-        </section>
-      </main>
+      <>
+        <Band title="Containers" />
+        <main className="whole">
+          <section><p className="help">{s.problem ?? 'Containers are not available here.'}</p></section>
+        </main>
+      </>
     )
   }
-  const current = s?.containers.find((c) => c.name === boxes.selected) ?? null
+  const containers = s?.containers ?? []
+  const current = containers.find((c) => c.name === boxes.selected) ?? null
+  const stack = boxes.stack?.exists ? boxes.stack : null
+  const drawn = new Set(stack?.services.map((x) => x.name))
+  const loose = containers.filter((c) => !(stack && c.stack === stack.name && drawn.has(c.name)))
+  const up = containers.filter((c) => c.running).length
+  const actions = { boxes, onUseAddress, onAsk }
   return (
     <>
-      <aside>
-        <h4 className="lbl side-title">Images</h4>
-        <PullForm boxes={boxes} />
-        {s && s.images.length === 0 && <p className="quiet small pad">Pull an image to start, like postgres:16-alpine or redis:7.</p>}
-        <ul className="history images">
-          {s?.images.map((i) => (
-            <li key={i.name} className="leaf">
-              <button type="button" onClick={() => setRunning(i)} title={`Run ${i.name}`}>
-                <span className="u mono">{i.name}</span>
-                <span className="meta">{formatBytes(i.size)}{i.exposedPorts.length > 0 && ` · port ${i.exposedPorts.join(', ')}`}</span>
-              </button>
-              <button
-                type="button"
-                className="del-file"
-                aria-label={`Remove ${i.name}`}
-                title="Remove image"
-                onClick={() => onAsk({ title: `Remove ${i.name}?`, text: 'The image is deleted from this computer. You can pull it again.', yes: 'Remove', danger: true, onYes: () => void boxes.removeImage(i.name) })}
-              >
-                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" strokeWidth="1.5" /></svg>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </aside>
-      <main>
+      <Band title="Containers" about={containers.length ? `${up} of ${containers.length} running` : 'None running'}>
+        {stack?.running && <button type="button" className="band-main" onClick={() => void boxes.stackDown()}>Stop stack</button>}
+        {stack && !stack.running && (
+          <button type="button" className="band-main" disabled={boxes.starting !== null || stack.problem !== null} onClick={() => void boxes.stackUp(envId)}>
+            {boxes.starting ? 'Starting…' : 'Start stack'}
+          </button>
+        )}
+      </Band>
+      <ImageList boxes={boxes} onRun={setRunning} onAsk={onAsk} />
+      <main className="half">
         <section>
-          <div className="lbl"><span className="num">03</span>Containers</div>
-          {boxes.problem && <p className="problem small" role="alert">{boxes.problem}</p>}
-          {!running && <StackPanel boxes={boxes} envId={envId} envName={envName} />}
+          {boxes.problem && <p className="problem" role="alert">{boxes.problem}</p>}
           {running ? (
             <RunForm key={running.name} boxes={boxes} image={running} onDone={() => setRunning(null)} />
           ) : (
             <>
-              {s?.containers.length === 0 && <p className="quiet small">No containers running. Start the stack, or pick an image on the left to run one on its own.</p>}
-              <ul className="boxes" aria-label="Containers">
-                {s?.containers.map((c) => (
-                  <li key={c.name} className={boxes.selected === c.name ? 'sel' : ''}>
-                    <button type="button" className="box-main" onClick={() => boxes.select(c.name)}>
-                      <span className={`dot ${c.running ? 'on' : 'off'}`} aria-hidden="true" />
-                      <span className="box-name">{c.name}</span>
-                      {c.stack && <span className="stack-tag">{c.stack}</span>}
-                      <span className="quiet mono small">{c.image}</span>
-                      <span className="small quiet push">{c.running ? 'running' : `stopped${c.exitCode !== null ? ` (${c.exitCode})` : ''}`}</span>
-                    </button>
-                    <div className="box-actions">
-                      {c.ports.map((p) => (
-                        <button key={p.host} type="button" className="link mono" title="Use this address in a request" onClick={() => onUseAddress(`localhost:${p.host}`)}>
-                          localhost:{p.host}
-                        </button>
-                      ))}
-                      <span className="push" />
-                      {c.running && <button type="button" className="link" onClick={() => void boxes.stop(c.name)}>Stop</button>}
-                      {!c.stack && <button
-                        type="button"
-                        className="link danger"
-                        onClick={() => onAsk({ title: `Remove ${c.name}?`, text: 'The container stops and its files are deleted. Its log is kept.', yes: 'Remove', danger: true, onYes: () => void boxes.remove(c.name) })}
-                      >
-                        Remove
-                      </button>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              {stack ? <StackYard stack={stack} envName={envName} {...actions} /> : boxes.stack && <NoStack onCreate={() => void boxes.createStack()} />}
+              <LooseContainers containers={loose} {...actions} />
+              {s && containers.length === 0 && <p className="quiet">No containers running. {stack ? 'Start the stack, or pick' : 'Pick'} an image on the left to run one on its own.</p>}
             </>
           )}
         </section>
-        <section>
-          <div className="lbl"><span className="num">04</span>Log{current && ` · ${current.name}`}</div>
-          {current ? <Logs text={boxes.logs} /> : <p className="quiet">Pick a container to see what it writes.</p>}
+        <section className="log-pane">
+          {current ? (
+            <>
+              <h2>{current.name}</h2>
+              <Logs text={boxes.logs} />
+            </>
+          ) : (
+            <p className="quiet">Pick a container to see what it writes.</p>
+          )}
           <p className="small quiet">Containers run in Crane's own engine: rootless, in their own namespaces, with no internet.</p>
         </section>
       </main>

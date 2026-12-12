@@ -9,20 +9,24 @@ interface Props {
   onSend: () => void
 }
 
+/** The top of a request. Its colour follows the method, so a DELETE is never a surprise. */
 export function RequestBar({ method, url, sending, onMethod, onUrl, onSend }: Props) {
   return (
     <form
-      className="url"
+      className="band"
       onSubmit={(e) => {
         e.preventDefault()
         onSend()
       }}
     >
-      <select className={`verb m-${method}`} value={method} onChange={(e) => onMethod(e.target.value)} aria-label="Method">
-        {METHODS.map((m) => (
-          <option key={m}>{m}</option>
-        ))}
-      </select>
+      <span className="verb">
+        <select value={method} onChange={(e) => onMethod(e.target.value)} aria-label="Method">
+          {METHODS.map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+      </span>
       <input
         className="path"
         value={url}
@@ -32,8 +36,8 @@ export function RequestBar({ method, url, sending, onMethod, onUrl, onSend }: Pr
         spellCheck={false}
         autoFocus
       />
-      <button className="send" disabled={sending}>
-        {sending ? 'Sending…' : 'Send'} <kbd>Ctrl ⏎</kbd>
+      <button className="band-main" disabled={sending} title="Ctrl Enter">
+        {sending ? 'Sending…' : 'Send'}
       </button>
     </form>
   )

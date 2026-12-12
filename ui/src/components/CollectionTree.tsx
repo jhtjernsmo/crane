@@ -33,7 +33,7 @@ function Nodes({ nodes, depth, props, closed, toggle, onMenu }: {
       {nodes.map((n) =>
         n.kind === 'folder' ? (
           <li key={n.path} role="treeitem" aria-expanded={!closed.has(n.path)}>
-            <button type="button" className="folder" style={{ paddingLeft: 18 + depth * 14 }} onClick={() => toggle(n.path)} onContextMenu={(e) => onMenu(e, n)}>
+            <button type="button" className="folder" style={{ paddingLeft: 12 + depth * 12 }} onClick={() => toggle(n.path)} onContextMenu={(e) => onMenu(e, n)}>
               <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" className={closed.has(n.path) ? '' : 'turned'}><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
               {n.name}
             </button>
@@ -41,9 +41,9 @@ function Nodes({ nodes, depth, props, closed, toggle, onMenu }: {
           </li>
         ) : (
           <li key={n.path} role="treeitem" aria-selected={current === n.path} className="leaf">
-            <button type="button" className={current === n.path ? 'sel' : ''} style={{ paddingLeft: 18 + depth * 14 }} onClick={() => props.onOpen(n.path)} onContextMenu={(e) => onMenu(e, n)} title={n.path}>
-              <span className={`m m-${n.method}`}>{n.method}</span>
+            <button type="button" className={`cargo c-${n.method}${current === n.path ? ' sel' : ''}`} style={{ marginLeft: 16 + Math.max(depth - 1, 0) * 12 }} onClick={() => props.onOpen(n.path)} onContextMenu={(e) => onMenu(e, n)} title={n.path}>
               <span className="u">{n.name}</span>
+              <span className="verb-tag">{n.method}</span>
             </button>
             <button type="button" className="del-file" onClick={() => props.onDelete(n.path, n.name)} aria-label={`Delete ${n.name}`} title="Delete file">
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" strokeWidth="1.5" /></svg>

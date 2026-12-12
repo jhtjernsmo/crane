@@ -15,11 +15,10 @@ function TimingRuler(timing: Response['timing']) {
   const total = Math.max(timing.totalMs, 1)
   const shown = PHASES.filter((p) => p.key === 'waitingMs' || p.key === 'downloadMs' || timing[p.key] > 0)
   return (
-    <div className="ruler">
-      <div className="lbl">Timing</div>
-      <div className="bar" aria-hidden="true">
+    <div>
+      <div className="beam" aria-hidden="true">
         {shown.map((p) => (
-          <b key={p.key} className={p.cls} style={{ width: `${(timing[p.key] / total) * 100}%` }} />
+          <b key={p.key} className={p.cls} style={{ flexGrow: timing[p.key] / total }} />
         ))}
       </div>
       <ul className="ticks" aria-label="Timing">
@@ -37,14 +36,13 @@ function TimingRuler(timing: Response['timing']) {
 export function Checks({ checks }: { checks: CheckResult[] }) {
   const failed = checks.filter((c) => !c.passed).length
   return (
-    <div className={`checks ${failed ? 'has-failed' : ''}`}>
-      <div className="lbl">Checks · {checks.length - failed} of {checks.length} passed</div>
-      <ul aria-label="Checks">
+    <div>
+      <div className={`lbl ${failed ? 'bad-text' : ''}`}>Checks · {checks.length - failed} of {checks.length} passed</div>
+      <ul className="check-list" aria-label="Checks">
         {checks.map((c, i) => (
           <li key={i} className={c.passed ? 'pass' : 'fail'}>
-            <span className="mark" aria-hidden="true">{c.passed ? 'ok' : 'no'}</span>
             <span className="mono">{c.check}</span>
-            {c.detail && <span className="small quiet">{c.detail}</span>}
+            <span className="result">{c.passed ? 'passed' : c.detail ?? 'failed'}</span>
           </li>
         ))}
       </ul>
@@ -60,8 +58,8 @@ export function ResponsePane({ res }: { res: Response }) {
       <div className="stat">
         <span className={`code-num tone-${statusTone(res.status)}`}>{res.status}</span>
         <span>{res.statusText}</span>
-        <span className="mono push">{formatMs(res.timing.totalMs)}</span>
-        <span className="mono">{formatBytes(res.size)}</span>
+        <span className="push">{formatMs(res.timing.totalMs)}</span>
+        <span>{formatBytes(res.size)}</span>
       </div>
       {res.checks && res.checks.length > 0 && <Checks checks={res.checks} />}
       <TimingRuler {...res.timing} />

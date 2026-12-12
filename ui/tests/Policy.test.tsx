@@ -32,8 +32,7 @@ describe('organisation policy', () => {
     expect(screen.getByText(/Saving history is turned off by your organisation's policy. Ask it@example.com/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Environments' }))
-    const dialog = screen.getByRole('dialog', { name: 'Environments' })
-    fireEvent.click(within(dialog).getByRole('button', { name: /Network/ }))
+    const dialog = screen.getByRole('region', { name: 'Environments' })
     expect((within(dialog).getByLabelText(/Skip certificate checks/) as HTMLInputElement).disabled).toBe(true)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
 

@@ -88,16 +88,18 @@ describe('stacks', () => {
     openContainers()
 
     const panel = await screen.findByLabelText('Stack')
-    expect(within(panel).getByText('Stack · api-tests')).toBeTruthy()
+    expect(within(panel).getByText('api-tests')).toBeTruthy()
     expect(within(panel).getByText('after db')).toBeTruthy()
     expect(within(panel).getByText('Local')).toBeTruthy()
-    fireEvent.click(within(panel).getByRole('button', { name: 'Start stack' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start stack' }))
 
-    const list = await screen.findByRole('list', { name: 'Containers' })
-    await waitFor(() => expect(within(list).getAllByText('api-tests')).toHaveLength(2))
-    expect(within(list).queryByRole('button', { name: 'Remove' })).toBeNull()
-    fireEvent.click(within(screen.getByLabelText('Stack')).getByRole('button', { name: 'Stop stack' }))
-    await waitFor(() => expect(screen.queryByRole('list', { name: 'Containers' })?.textContent ?? '').not.toContain('api-tests'))
+    await waitFor(() => expect(within(panel).getAllByText('running')).toHaveLength(2))
+    expect(screen.getByText('2 of 2 running')).toBeTruthy()
+    expect(within(panel).queryByRole('button', { name: 'Remove' })).toBeNull()
+    // Drawn once, in the stack, and not again among the loose ones.
+    expect(screen.queryByRole('list', { name: 'Containers' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop stack' }))
+    await waitFor(() => expect(within(panel).queryByText('running')).toBeNull())
   })
 
   it('needs an environment when the stack uses variables', async () => {
@@ -105,7 +107,7 @@ describe('stacks', () => {
     preview.resetStack(preview.SAMPLE_STACK_INFO)
     render(<App />)
     openContainers()
-    fireEvent.click(within(await screen.findByLabelText('Stack')).getByRole('button', { name: 'Start stack' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start stack' }))
     expect((await screen.findByRole('alert')).textContent).toContain('pick an environment first')
   })
 

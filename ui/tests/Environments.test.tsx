@@ -44,7 +44,7 @@ describe('environments', () => {
   it('creates an environment with a secret that never comes back to the screen', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Environments' }))
-    const dialog = screen.getByRole('dialog', { name: 'Environments' })
+    const dialog = screen.getByRole('region', { name: 'Environments' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add environment' }))
     expect((within(dialog).getByLabelText('Environment name') as HTMLInputElement).value).toBe('Local')
 
@@ -61,7 +61,7 @@ describe('environments', () => {
     expect(secretInput.value).toBe('')
     fireEvent.change(secretInput, { target: { value: SECRET } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Environments' })).toBeNull())
 
     expect(preview.list().environments[0].vars[1]).toEqual({ name: 'token', value: '', secret: true })
     expect(preview.list().secretsSet).toEqual([`${preview.list().environments[0].id}/token`])
@@ -154,14 +154,42 @@ describe('environments', () => {
   })
 })
 
+describe('leaving the environments page', () => {
+  const open = async () => {
+    preview.reset({ active: 'local', environments: [local] })
+    render(<App />)
+    await screen.findByRole('option', { name: 'Local' })
+    fireEvent.click(screen.getByRole('button', { name: 'Environments' }))
+  }
+
+  it('goes straight back when nothing changed', async () => {
+    await open()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'Environments' })).toBeNull()
+    expect(screen.getByLabelText('Address')).toBeTruthy()
+  })
+
+  it('asks before it throws away changes, also from the tabs', async () => {
+    await open()
+    type('Value for base', 'other:1')
+    fireEvent.click(screen.getByRole('tab', { name: 'Containers' }))
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByLabelText('Value for base')).toHaveProperty('value', 'other:1')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Containers' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }))
+    expect(await screen.findByLabelText('Image to pull')).toBeTruthy()
+    expect(preview.list().environments[0].vars[0].value).toBe('localhost:8080')
+  })
+})
+
 describe('network settings', () => {
   it('stores a CA file, a proxy and refuses skipped checks in production', async () => {
     preview.reset({ active: 'local', environments: [local] })
     render(<App />)
     await screen.findByRole('option', { name: 'Local' })
     fireEvent.click(screen.getByRole('button', { name: 'Environments' }))
-    const dialog = screen.getByRole('dialog', { name: 'Environments' })
-    fireEvent.click(within(dialog).getByRole('button', { name: /Network/ }))
+    const dialog = screen.getByRole('region', { name: 'Environments' })
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'Browse' })[0])
     await waitFor(() => expect((within(dialog).getByLabelText('CA certificates') as HTMLInputElement).value).toBe('/home/you/certs/company-ca.pem'))
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Custom' }))
@@ -176,7 +204,7 @@ describe('network settings', () => {
     expect(skip.disabled).toBe(true)
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Environments' })).toBeNull())
     expect(preview.list().environments[0].network).toEqual({
       caFile: '/home/you/certs/company-ca.pem',
       clientCertFile: '',
