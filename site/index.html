@@ -29,155 +29,99 @@
   }
   </script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#cc430c">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="site.js" defer></script>
 </head>
 <body>
-  <header class="top">
-    <a class="brand" href="./"><img src="icon.svg" alt="" width="22" height="22">CRANE</a>
-    <nav>
-      <a href="#features">Features</a>
-      <a href="#security">Security</a>
-      <a href="https://github.com/jhtjernsmo/crane/tree/main/docs">Docs</a>
-      <a href="https://github.com/jhtjernsmo/crane">GitHub</a>
-      <a class="nav-cta" href="#get-it">Download</a>
-    </nav>
-  </header>
+<a class="skip" href="#main">Skip to content</a>
+<div class="top"><div class="wrap">
+  <nav aria-label="Main"><a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">CRANE</a><a class="wide" href="#security">Security</a><a class="wide" href="#containers">Containers</a><a class="wide" href="https://github.com/jhtjernsmo/crane/tree/main/docs">Docs</a><a href="#get-it">Download</a><a href="https://github.com/jhtjernsmo/crane">GitHub</a></nav>
+  <h1>Test APIs without handing over your keys.</h1>
+  <div class="lead"><p>Crane is an open source API client with no account and no cloud. Your keys stay in the keyring on your own computer.</p><a class="btn" href="#get-it">Download Crane</a></div>
+</div></div>
 
-  <main>
-    <section class="hero">
-      <div class="hero-text">
-        <p class="kicker">Open source · MIT · Linux, macOS, Windows</p>
-        <h1>Test APIs without handing over your keys.</h1>
-        <p class="lead">Crane is an API client with no account and no cloud. Secrets stay in your system keyring, requests are plain files you keep in git, and the services your API needs run in Crane's own containers.</p>
-        <div class="actions">
-          <a class="btn btn-main" href="#get-it">Download Crane</a>
-          <a class="btn" href="https://github.com/jhtjernsmo/crane">View the source</a>
-        </div>
-      </div>
-      <figure class="shot hero-shot">
-        <img src="images/requests.png" width="1920" height="1200" alt="Crane with a saved request, its checks and the answer: three of four checks passed.">
-      </figure>
-    </section>
+<main id="main">
+<div class="wrap trip" id="trip">
+  <div><h2>What you write</h2><pre><span class="method">POST</span> {{base}}/orders
+Authorization: Bearer <span class="key">{{token}}</span>
 
-    <section class="why">
-      <div class="label"><span class="num">00</span>Why it exists</div>
-      <div class="why-body">
-        <p>An API client holds the keys to production. In 2023 Postman <a href="https://blog.postman.com/announcing-new-lightweight-postman-api-client/">retired its offline Scratch Pad</a> and moved everything into its cloud, and some companies stopped allowing it. In late 2024 researchers <a href="https://www.cloudsek.com/blog/postman-data-leaks-the-hidden-risks-lurking-in-your-workspaces">found more than 30,000 public Postman workspaces</a> leaking API keys and tokens.</p>
-        <p>Crane is built the other way round: nothing leaves your machine except the requests you send.</p>
-      </div>
-    </section>
+{ "item": "crane-001", "qty": 2 }</pre><button type="button" class="send" id="send">Send request</button></div>
+  <div><h2>What the server gets</h2><pre class="later"><span class="method">POST</span> https://api.example.com/orders
+Authorization: Bearer <span class="key">demo-key-4471</span>
 
-    <section id="features" class="feature">
-      <div class="label"><span class="num">01</span>Secrets</div>
-      <div class="feature-grid">
-        <div>
-          <h2>Your keys stay in the keyring.</h2>
-          <p>Mark a variable as secret and its value goes to the system keyring: Secret Service on Linux, Keychain on macOS, Credential Manager on Windows. The app can store it but never read it back. Rust fills it in right before sending, and if a server echoes it, the answer shows <code>‹token hidden›</code>.</p>
-          <ul class="ticks">
-            <li>Environments like Local, Test and Prod, used as <code>{{base}}</code> and <code>{{token}}</code></li>
-            <li>Production asks before anything changes data</li>
-            <li>CA files, client certificates and proxies for internal APIs</li>
-          </ul>
-        </div>
-        <figure class="shot"><img src="images/environments-crop.png" width="1320" height="630" loading="lazy" alt="The environment editor with a plain variable and a secret one stored in the keyring."></figure>
-      </div>
-    </section>
+{ "item": "crane-001", "qty": 2 }</pre><p>Filled in right before sending, from the system keyring.</p></div>
+  <div><h2>What you see</h2><pre class="later"><span class="good">201 Created</span> <span class="quiet">84 ms</span>
 
-    <section class="feature flip">
-      <div class="label"><span class="num">02</span>Collections</div>
-      <div class="feature-grid">
-        <div>
-          <h2>Requests are files you can commit.</h2>
-          <p>Open a folder and every request is a <code>.http</code> file, the same format VS Code REST Client and JetBrains IDEs read. Before anything is written, Crane scans it for keys and tokens, and one click moves what it finds into the keyring.</p>
-<pre class="code"><span class="c"># @name Create order</span>
-<span class="c"># @expect status 201</span>
+{ "id": 318,
+  "auth": "Bearer <span class="hidden">token hidden</span>" }</pre><p>If the server repeats the key, Crane hides it.</p></div>
+</div>
+
+<section id="features"><div class="wrap two"><div><h2>Your keys stay in the keyring</h2>
+  <p>Mark a variable as secret and its value goes to the system keyring: Secret Service on Linux, Keychain on macOS, Credential Manager on Windows. The app can store it but never read it back.</p>
+  <ul><li>Environments like Local, Test and Prod, used as <code>{{base}}</code> and <code>{{token}}</code></li><li>Production asks before anything changes data</li><li>CA files, client certificates and proxies for internal APIs</li></ul></div>
+  <div class="shot"><img src="images/environments-crop.png" width="1320" height="630" loading="lazy" alt="The environment editor with a plain variable and a secret one stored in the keyring."></div></div></section>
+
+<section><div class="wrap two flip"><div><h2>Requests are files you can commit</h2>
+  <p>Open a folder and every request is a <code>.http</code> file, the same format VS Code REST Client and JetBrains IDEs read.</p>
+  <p>Before anything is written, Crane scans it for keys and tokens. One click moves what it finds into the keyring.</p></div>
+  <div><div class="shot"><img src="images/secret-crop.png" width="1000" height="440" loading="lazy" alt="Crane refusing to save a token into a file, offering to move it to the keyring instead."></div>
+<pre class="code"><span class="c"># @name Create order
+# @expect status 201</span>
 <span class="k">POST</span> {{base}}/orders
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"item": "crane-001", "qty": 2}</pre>
-        </div>
-        <figure class="shot"><img src="images/secret-crop.png" width="1000" height="440" loading="lazy" alt="Crane refusing to save a token into a file, offering to move it to the keyring instead."></figure>
-      </div>
-    </section>
+{"item": "crane-001", "qty": 2}</pre></div></div></section>
 
-    <section class="feature">
-      <div class="label"><span class="num">03</span>Checks and CI</div>
-      <div class="feature-grid">
-        <div>
-          <h2>Check the answers, here and in CI.</h2>
-          <p>Write checks as lines in the file: <code>status 2xx</code>, <code>time &lt; 500ms</code>, <code>json $.id = {{user_id}}</code>. Keep a value for the next request with <code>@save</code>. Run all sends a folder and shows what failed, and <code>crane-cli</code> does the same in CI, with JUnit output and secrets from environment variables.</p>
-<pre class="code"><span class="p">$</span> crane-cli run api-tests --env CI --stack
+<section><div class="wrap two"><div><h2>Check the answers, here and in CI</h2>
+  <p>Write checks as lines in the file: <code>status 2xx</code>, <code>time &lt; 500ms</code>, <code>json $.id = {{user_id}}</code>. Keep a value for the next request with <code>@save</code>.</p>
+  <p>Run all sends a folder and shows what failed. <code>crane-cli</code> does the same in CI, with JUnit output and secrets from environment variables.</p></div>
+  <div><div class="shot"><img src="images/run-all.png" width="1920" height="1200" loading="lazy" alt="Run all showing one request passed and one failed, with the failing check."></div>
+<pre class="code">$ crane-cli run api-tests --env CI --stack
 <span class="ok">PASS</span>  POST   200  01-login.http        84 ms
 <span class="ok">PASS</span>  GET    200  orders/list.http     31 ms
 <span class="bad">FAIL</span>  GET    404  orders/get.http       9 ms
         x status 200: got 404
-2 passed, 1 failed, 0.4 s</pre>
-        </div>
-        <figure class="shot"><img src="images/run-all.png" width="1920" height="1200" loading="lazy" alt="Run all showing one request passed and one failed, with the failing check."></figure>
-      </div>
-    </section>
+2 passed, 1 failed, 0.4 s</pre></div></div></section>
 
-    <section class="feature flip">
-      <div class="label"><span class="num">04</span>Containers</div>
-      <div class="feature-grid">
-        <div>
-          <h2>Start what your API needs. No Docker.</h2>
-          <p>Crane has its own container engine. It pulls images straight from Docker Hub or GHCR, and runs them rootless, each in its own namespaces, with no internet and ports only on 127.0.0.1. A <code>crane.toml</code> next to your requests starts the database and the API in order and waits until each is ready.</p>
+<section id="containers"><div class="wrap two flip"><div><h2>Start what your API needs, without Docker</h2>
+  <p>Crane has its own container engine. It pulls images straight from Docker Hub or GHCR and runs them rootless, each in its own namespaces, with no internet and ports only on 127.0.0.1.</p>
+  <p>A <code>crane.toml</code> next to your requests starts the database and the API in order, and waits until each is ready.</p></div>
+  <div><div class="shot"><img src="images/stack-crop.png" width="1920" height="760" loading="lazy" alt="The Containers view in dark mode with a running stack and the database's log."></div>
 <pre class="code"><span class="k">[[service]]</span>
 name = "db"
 image = "postgres:16-alpine"
 env = { POSTGRES_PASSWORD = "{{db_password}}" }
 ports = ["5432:5432"]
-ready = { port = 5432 }</pre>
-        </div>
-        <figure class="shot dark"><img src="images/stack-crop.png" width="1920" height="760" loading="lazy" alt="The Containers view in dark mode with a running stack and the database's log."></figure>
-      </div>
-    </section>
+ready = { port = 5432 }</pre></div></div></section>
 
-    <section id="security" class="security">
-      <div class="label"><span class="num">05</span>Security</div>
-      <div class="sec-grid">
-        <div>
-          <h2>What it protects, and where it stops.</h2>
-          <p>Every rule that matters is enforced in Rust, not only in the interface: secrets are write-only from the UI, file access stays inside the folder you open, and production confirmations cannot be skipped. Organisations can add a policy file that limits which hosts can be reached and turns off saving secrets, skipping certificate checks, containers or history.</p>
-          <p>Crane is young. The container engine has no seccomp filter or resource limits yet, and there has been no independent review. <a href="https://github.com/jhtjernsmo/crane/blob/main/SECURITY.md">SECURITY.md</a> lists every threat, what Crane does about it, and its limits.</p>
-        </div>
-<pre class="code policy"><span class="c"># /etc/crane/policy.toml</span>
+<div class="dark" id="security"><div class="wrap"><div class="two top-align"><div><h2>What it protects, and where it stops</h2>
+  <p>Every rule that matters is enforced in Rust, not only in the interface. Secrets are write-only from the UI, file access stays inside the folder you open, and production confirmations cannot be skipped.</p></div>
+<pre class="code"><span class="c"># /etc/crane/policy.toml</span>
 contact = "it-security@example.com"
 allowed_hosts = ["*.example.com", "localhost"]
 allow_saving_secrets = false
 allow_insecure_tls = false
-containers = false</pre>
-      </div>
-    </section>
+containers = false</pre></div>
+  <div class="limits"><div><h3>For organisations</h3><p>A policy file can limit which hosts can be reached, and turn off saving secrets, skipping certificate checks, containers or history.</p></div>
+  <div><h3>Known limits</h3><p>Crane is young. The container engine has no seccomp filter or resource limits yet, and there has been no independent review. <a href="https://github.com/jhtjernsmo/crane/blob/main/SECURITY.md">SECURITY.md</a> lists every threat, what Crane does about it, and its limits.</p></div></div></div></div>
 
-    <section id="get-it" class="get">
-      <div class="label"><span class="num">06</span>Get it</div>
-      <div class="get-grid">
-        <div>
-          <h2>Download, or build it yourself.</h2>
-          <p>Installers for Linux, macOS and Windows, and <code>crane-cli</code>, are on the <a href="https://github.com/jhtjernsmo/crane/releases">releases page</a>. Each comes with an SBOM and a build attestation, so you can check it was built from the source by its CI:</p>
-<pre class="code"><span class="p">$</span> gh attestation verify crane.AppImage --repo jhtjernsmo/crane</pre>
-        </div>
-        <div>
-          <p>To build from source you need Rust, Node.js and the <a href="https://tauri.app/start/prerequisites/">Tauri system packages</a>:</p>
-<pre class="code"><span class="p">$</span> git clone https://github.com/jhtjernsmo/crane
-<span class="p">$</span> cd crane && npm --prefix ui install
-<span class="p">$</span> npx --prefix ui tauri build</pre>
-          <div class="actions">
-            <a class="btn btn-main" href="https://github.com/jhtjernsmo/crane/releases">Releases</a>
-            <a class="btn" href="https://github.com/jhtjernsmo/crane/blob/main/CONTRIBUTING.md">Contribute</a>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <span class="brand small-brand"><img src="icon.svg" alt="" width="16" height="16">CRANE</span>
-    <span>MIT license · No tracking on this page either.</span>
-    <a href="https://github.com/jhtjernsmo/crane">github.com/jhtjernsmo/crane</a>
-  </footer>
+<section id="get-it"><div class="wrap"><h2>Download Crane</h2>
+  <div class="get">
+    <div data-os="linux"><h3>Linux</h3><a data-asset=".AppImage" href="https://github.com/jhtjernsmo/crane/releases/latest">AppImage</a><a data-asset=".deb" href="https://github.com/jhtjernsmo/crane/releases/latest">Debian and Ubuntu (.deb)</a><a data-asset=".rpm" href="https://github.com/jhtjernsmo/crane/releases/latest">Fedora and openSUSE (.rpm)</a></div>
+    <div data-os="windows"><h3>Windows</h3><a data-asset="x64-setup.exe" href="https://github.com/jhtjernsmo/crane/releases/latest">Installer (.exe)</a><a data-asset="x64_en-US.msi" href="https://github.com/jhtjernsmo/crane/releases/latest">Installer package (.msi)</a></div>
+    <div data-os="mac"><h3>macOS</h3><a data-asset="aarch64.dmg" href="https://github.com/jhtjernsmo/crane/releases/latest">Apple Silicon</a></div>
+  </div>
+  <div class="build"><div><p><code>crane-cli</code> is on the same <a href="https://github.com/jhtjernsmo/crane/releases">releases page</a>. Each release comes with an SBOM and a build attestation, so you can check it was built from the source by its CI:</p>
+<pre class="code">$ gh attestation verify crane.AppImage --repo jhtjernsmo/crane</pre></div>
+  <div><p>To build it yourself you need Rust, Node.js and the <a href="https://tauri.app/start/prerequisites/">Tauri system packages</a>:</p>
+<pre class="code">$ git clone https://github.com/jhtjernsmo/crane
+$ cd crane &amp;&amp; npm --prefix ui install
+$ npx --prefix ui tauri build</pre></div></div>
+  <div class="more"><a class="btn" href="https://github.com/jhtjernsmo/crane">View the source</a><a class="btn line" href="https://github.com/jhtjernsmo/crane/blob/main/CONTRIBUTING.md">Contribute</a></div></div></section>
+</main>
+<footer><div class="wrap"><span>MIT license. No tracking on this page either.</span><a href="https://github.com/jhtjernsmo/crane">github.com/jhtjernsmo/crane</a></div></footer>
 </body>
 </html>
