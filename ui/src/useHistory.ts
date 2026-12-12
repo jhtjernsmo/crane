@@ -17,10 +17,11 @@ export interface Sent {
 
 const SHOWN = 100
 
+/** What a cancelled send says, on screen and in the history. */
+export const CANCELLED = 'Cancelled. The server may already have received the request.'
+
 export interface History {
   items: Sent[]
-  current: Sent | null
-  setCurrent: (s: Sent | null) => void
   record: (draft: Draft, envName: string | null, outcome: { res?: Response; error?: string }) => Sent
   clear: () => Promise<void>
   problem: string | null
@@ -37,7 +38,6 @@ const fromEntry = (e: HistoryEntry, id: number): Sent => ({
 
 export function useHistory(): History {
   const [items, setItems] = useState<Sent[]>([])
-  const [current, setCurrent] = useState<Sent | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const nextId = useRef(1)
 
@@ -52,7 +52,6 @@ export function useHistory(): History {
     const kept = forHistory({ ...draft, url: draft.url.trim() })
     const sent: Sent = { id: nextId.current++, at: new Date(), draft: kept, envName, ...outcome }
     setItems((h) => [sent, ...h].slice(0, SHOWN))
-    setCurrent(sent)
     historyAdd({
       at: sent.at.getTime(),
       envName,
@@ -68,8 +67,7 @@ export function useHistory(): History {
   const clear = useCallback(async () => {
     await historyClear()
     setItems([])
-    setCurrent(null)
   }, [])
 
-  return { items, current, setCurrent, record, clear, problem }
+  return { items, record, clear, problem }
 }

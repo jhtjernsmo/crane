@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { type Report, runCollection, sendRequest } from './api'
+import { type Report, type Response, runCollection, sendRequest } from './api'
 import { type Ask, AskDialog } from './components/AskDialog'
 import { CollectionTree } from './components/CollectionTree'
 import { ConfirmSend } from './components/ConfirmSend'
@@ -17,12 +17,14 @@ import { ResponsePane } from './components/ResponsePane'
 import { SecretReview } from './components/SecretReview'
 import { StartHint } from './components/StartHint'
 import { VarLine } from './components/VarLine'
+import { Waiting } from './components/Waiting'
 import { type Draft, buildSpec, emptyDraft, reopenDraft } from './request'
 import { THEMES, type Theme, applyTheme, loadTheme } from './theme'
+import { useAnswers } from './useAnswers'
 import { useBoxes } from './useBoxes'
 import { useCollection } from './useCollection'
 import { useEnvironments } from './useEnvironments'
-import { type Sent, useHistory } from './useHistory'
+import { CANCELLED, type Sent, useHistory } from './useHistory'
 import { refusal, usePolicy } from './usePolicy'
 import { useUpdate } from './useUpdate'
 import { findVars } from './vars'
@@ -30,18 +32,27 @@ import { findVars } from './vars'
 /** Methods that change data, so a production environment asks first. */
 const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE']
 
+/** Gives up as soon as `signal` aborts, without waiting for Rust to say so. */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(new Error(CANCELLED)), { once: true })
+    work.then(resolve, reject)
+  })
+}
+
 export default function App() {
   const [draft, setDraft] = useState<Draft>(emptyDraft)
-  const [sending, setSending] = useState(false)
   const history = useHistory()
-  const current = history.current
+  const answers = useAnswers()
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const envs = useEnvironments()
   const policy = usePolicy()
   const update = useUpdate(policy.checkUpdates)
   const [editingEnvs, setEditingEnvs] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const col = useCollection(draft, setDraft, envs)
+  const col = useCollection(draft, setDraft, envs, answers.onPlaced)
+  const { pending, sent: current } = answers.of(col.open?.path)
+  const sending = pending !== undefined
   // Until a tab is picked: the requests when a folder is open, else the history.
   const [pickedSide, setSide] = useState<'requests' | 'history' | null>(null)
   const side = pickedSide ?? (col.view ? 'requests' : 'history')
@@ -68,15 +79,17 @@ export default function App() {
       return
     }
     setConfirming(false)
-    setSending(true)
+    setReport(null)
+    const mine = answers.start(col.open?.path)
+    const { signal } = mine.abort
+    let outcome: { res?: Response; error?: string }
     try {
-      setReport(null)
-      history.record(draft, env?.name ?? null, { res: await sendRequest(spec, env?.id ?? null, confirmed, draft.expect) })
+      outcome = { res: await untilAborted(sendRequest(spec, env?.id ?? null, confirmed, draft.expect, signal), signal) }
     } catch (e) {
-      history.record(draft, env?.name ?? null, { error: e instanceof Error ? e.message : String(e) })
+      outcome = { error: signal.aborted ? CANCELLED : e instanceof Error ? e.message : String(e) }
     }
-    setSending(false)
-  }, [draft, spec, sending, envs.active, history])
+    answers.finish(mine, history.record(draft, env?.name ?? null, outcome))
+  }, [draft, spec, sending, envs.active, history, answers, col.open])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -125,7 +138,7 @@ export default function App() {
 
   const reopen = (s: Sent) => {
     setDraft((now) => reopenDraft(s.draft, now))
-    history.setCurrent(s)
+    answers.show(col.open?.path, s)
   }
 
   return (
@@ -187,8 +200,9 @@ export default function App() {
             <HistoryList
               off={policy.keepHistory ? null : refusal(policy, 'Saving history')}
               history={history}
+              shownId={current?.id ?? null}
               onReopen={reopen}
-              onClear={() => setAsk({ title: 'Clear the history?', text: 'Every saved send is removed from this computer.', yes: 'Clear', danger: true, onYes: () => void history.clear() })}
+              onClear={() => setAsk({ title: 'Clear the history?', text: 'Every saved send is removed from this computer.', yes: 'Clear', danger: true, onYes: () => void history.clear().then(answers.clear) })}
             />
           )}
         </aside>
@@ -215,8 +229,9 @@ export default function App() {
             {running && <p className="quiet">Running every request…</p>}
           {runProblem && <p className="problem" role="alert">{runProblem}</p>}
           {report && !running && <RunReport report={report} onOpen={(p) => openFile(p)} onClose={() => setReport(null)} />}
-          {sending && <p className="quiet">Waiting for an answer…</p>}
-            {!sending && current?.error && (
+            {pending && !report && <Waiting key={pending.startedAt} since={pending.startedAt} onCancel={() => pending.abort.abort()} />}
+            {!sending && current?.error === CANCELLED && <p className="help" role="status">{CANCELLED}</p>}
+            {!sending && current?.error && current.error !== CANCELLED && (
               <div className="problem" role="alert">
                 <b>Not sent.</b> {current.error}
               </div>

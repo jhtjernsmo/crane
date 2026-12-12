@@ -15,19 +15,21 @@
   --key: #7b3f99;
   --wait: #22211e;
   --soft: #e4ebf2;
+  --mark: #f6e3a6;
+  --mark-now: #f5b93f;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme='system'] {
     --bg: #121417; --panel: #191c20; --line: #2a2e35; --ink: #dcdfe4; --mute: #8a9099;
     --accent: #f0a93a; --on-accent: #121417; --ok: #7cc48f; --warn: #e0a84a; --bad: #e5736b;
-    --blue: #79b8d1; --key: #c39be0; --wait: #dcdfe4; --soft: #1f2b33; color-scheme: dark;
+    --blue: #79b8d1; --key: #c39be0; --wait: #dcdfe4; --soft: #1f2b33; --mark: #4a3d1c; --mark-now: #f0a93a; color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
   --bg: #121417; --panel: #191c20; --line: #2a2e35; --ink: #dcdfe4; --mute: #8a9099;
   --accent: #f0a93a; --on-accent: #121417; --ok: #7cc48f; --warn: #e0a84a; --bad: #e5736b;
-  --blue: #79b8d1; --key: #c39be0; --wait: #dcdfe4; --soft: #1f2b33; color-scheme: dark;
+  --blue: #79b8d1; --key: #c39be0; --wait: #dcdfe4; --soft: #1f2b33; --mark: #4a3d1c; --mark-now: #f0a93a; color-scheme: dark;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -113,6 +115,38 @@ section + section { border-left: 1px solid var(--line); }
 .tabs button { padding: 6px 0; font-size: 13px; color: var(--mute); }
 .tabs button[aria-selected='true'] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
 .tabs sup { font: 10px 'IBM Plex Mono', monospace; }
+
+/* The answer: tools on top, the lines under. --mark is a highlighter, also behind coloured JSON. */
+.body-view { display: flex; flex-direction: column; min-height: 220px; flex: 0 1 auto; }
+.body-tools { flex: none; overflow: hidden; display: flex; flex-wrap: wrap; align-items: stretch; border: 1px solid var(--line); border-bottom: 0; background: var(--panel); font-size: 12.5px; }
+.body-tools .find { flex: 1 1 230px; min-width: 0; min-height: 30px; display: flex; align-items: center; }
+.body-tools input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 12px; font: 12.5px 'IBM Plex Mono', monospace; }
+.body-tools input::placeholder { color: var(--mute); opacity: 1; }
+.body-tools input:focus-visible { outline-offset: -2px; position: relative; z-index: 1; }
+.body-tools .count { color: var(--mute); padding: 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.body-tools .count.none { color: var(--bad); }
+.body-tools .find button { align-self: stretch; padding: 0 8px; color: var(--mute); }
+.body-tools .find button:disabled { opacity: 0.4; cursor: default; }
+.body-tools .tool { box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); min-height: 30px; padding: 0 12px; white-space: nowrap; }
+.body-tools .tool.copy { min-width: 74px; }
+.body-tools button:hover:not(:disabled) { background: var(--bg); color: var(--ink); }
+.body-tools button:focus-visible { outline-offset: -2px; }
+.body-tools .tool[aria-pressed='true'] { background: var(--ink); color: var(--panel); }
+.body-lines { font: 12.5px/20px 'IBM Plex Mono', monospace; background: var(--panel); border: 1px solid var(--line); padding: 10px 0; overflow: auto; min-height: 0; }
+.body-lines:focus-visible { outline-offset: -2px; }
+.lines { width: max-content; min-width: 100%; }
+.ln { position: relative; min-height: 20px; padding: 0 14px; white-space: pre; }
+.has-folds .ln { padding-left: 26px; }
+.wrapped .lines { width: auto; }
+.wrapped .ln { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ln .fold { position: absolute; left: 4px; top: 0; width: 20px; height: 20px; display: grid; place-items: center; color: var(--mute); }
+.ln .fold:hover { color: var(--ink); }
+.ln .fold svg.turned { transform: rotate(90deg); }
+.ln .folded { margin-left: 8px; padding: 0 6px; background: var(--soft); color: var(--ink); font-size: 11.5px; line-height: 17px; }
+.ln .folded .preview { color: var(--mute); margin-right: 8px; }
+.ln mark { background: var(--mark); color: inherit; scroll-margin: 90px 40px; }
+.ln mark.now { background: var(--mark-now); color: #22211e; }
+.waiting .btn-quiet { padding: 4px 12px; font-size: 12.5px; }
 
 pre.code { font: 12.5px/1.65 'IBM Plex Mono', monospace; background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; white-space: pre; overflow-x: auto; }
 .t-key { color: var(--key); }

@@ -57,7 +57,10 @@ export interface Collection {
   dismissImport: () => void
 }
 
-export function useCollection(draft: Draft, setDraft: (d: Draft) => void, envs: Environments): Collection {
+/** `from` and `to` are file paths, or null for a request that is not in a file. */
+export type OnPlaced = (change: 'saved' | 'lostFile' | 'closedFolder' | 'new', from: string | null, to: string | null) => void
+
+export function useCollection(draft: Draft, setDraft: (d: Draft) => void, envs: Environments, onPlaced: OnPlaced): Collection {
   const [view, setView] = useState<CollectionView | null>(null)
   const [open, setOpen] = useState<OpenFile | null>(null)
   const [review, setReview] = useState<Review | null>(null)
@@ -80,7 +83,7 @@ export function useCollection(draft: Draft, setDraft: (d: Draft) => void, envs: 
   const refresh = async () => setView(await collectionTree())
 
   const write = useCallback(
-    async (path: string, name: string, d: Draft, allowSecrets: boolean) => {
+    async (from: string | null, path: string, name: string, d: Draft, allowSecrets: boolean) => {
       const saved = toSaved(d, name)
       const result = await saveRequest(path, saved, allowSecrets)
       if (result.findings.length) {
@@ -88,12 +91,14 @@ export function useCollection(draft: Draft, setDraft: (d: Draft) => void, envs: 
         return
       }
       setReview(null)
+      onPlaced('saved', from, result.saved ?? path)
       setOpen({ path: result.saved ?? path, saved, readOnly: null })
       setView(await collectionTree())
     },
-    [],
+    [onPlaced],
   )
 
+  const here = open?.path ?? null
   const dirty = open ? !sameAsSaved(draft, open.saved) : draft.url.trim() !== ''
 
   return {
@@ -111,6 +116,7 @@ export function useCollection(draft: Draft, setDraft: (d: Draft) => void, envs: 
       attempt(async () => {
         await closeCollection()
         setView(null)
+        onPlaced('closedFolder', here, null)
         setOpen(null)
       }),
     load: (path) =>
@@ -121,14 +127,15 @@ export function useCollection(draft: Draft, setDraft: (d: Draft) => void, envs: 
       }),
     newRequest: () => {
       setDraft(emptyDraft())
+      onPlaced('new', here, null)
       setOpen(null)
     },
     save: async () => {
       if (!open || open.readOnly) return false
-      await attempt(() => write(open.path, open.saved.name, draft, false))
+      await attempt(() => write(here, open.path, open.saved.name, draft, false))
       return true
     },
-    saveAs: (folder, name) => attempt(async () => write(await newRequestPath(folder, name), name.trim(), draft, false)),
+    saveAs: (folder, name) => attempt(async () => write(here, await newRequestPath(folder, name), name.trim(), draft, false)),
     addFolder: (parent, name) =>
       attempt(async () => {
         await createFolder(parent, name)
@@ -137,7 +144,10 @@ export function useCollection(draft: Draft, setDraft: (d: Draft) => void, envs: 
     remove: (path) =>
       attempt(async () => {
         await deleteRequest(path)
-        if (open?.path === path) setOpen(null)
+        if (open?.path === path) {
+          onPlaced('lostFile', path, null)
+          setOpen(null)
+        }
         await refresh()
       }),
     moveSecrets: (names) =>
@@ -158,9 +168,9 @@ export function useCollection(draft: Draft, setDraft: (d: Draft) => void, envs: 
         )
         const moved = review.findings.reduce((d, f, i) => moveToVariable(d, f, names[i]), draft)
         setDraft(moved)
-        await write(review.path, review.name, moved, false)
+        await write(here, review.path, review.name, moved, false)
       }),
-    saveAnyway: () => attempt(async () => (review ? write(review.path, review.name, draft, true) : undefined)),
+    saveAnyway: () => attempt(async () => (review ? write(here, review.path, review.name, draft, true) : undefined)),
     dismissReview: () => setReview(null),
     imported,
     importFrom: (bruno) =>
