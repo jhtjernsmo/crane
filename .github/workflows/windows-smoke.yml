@@ -1,6 +1,6 @@
-name: Windows smoke test
+name: winget manifest test
 
-# Builds the installer, installs it, and clicks through the installed app.
+# Validates the winget manifest and installs, lists and removes Crane with it.
 on:
   push:
     branches: ["test/windows-smoke"]
@@ -9,56 +9,30 @@ permissions:
   contents: read
 
 jobs:
-  windows:
-    runs-on: windows-2022
-    timeout-minutes: 50
+  winget:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: npm ci
-        working-directory: ui
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build the installer
-        shell: bash
+      - run: winget --version
+      - run: winget validate --manifest .github/smoke/manifest
+      - run: winget settings --enable LocalManifestFiles
+      - name: Per user
         run: |
-          echo '{"bundle":{"createUpdaterArtifacts":false}}' > smoke.json
-          npx --prefix ui tauri build --bundles nsis,msi --config smoke.json
-          cargo build -p crane-demo-api --release
-      - name: Install without questions
-        shell: pwsh
+          winget install --manifest .github/smoke/manifest --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          winget list Crane --accept-source-agreements
+          Test-Path "$env:LOCALAPPDATA\Crane\crane.exe"
+          winget uninstall --manifest .github/smoke/manifest --silent --disable-interactivity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Sleep 5
+          "left behind: $(Test-Path "$env:LOCALAPPDATA\Crane\crane.exe")"
+      - name: For the whole machine
         run: |
-          $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe
-          $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
-          "exit code $($p.ExitCode)"
-          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Crane*' | Format-List *
-          Get-ChildItem "$env:LOCALAPPDATA\Crane"
-      - name: Click through the installed app
-        shell: pwsh
-        run: |
-          $env:BIND = '127.0.0.1:8097'
-          Start-Process target/release/crane-demo-api.exe
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
-          $app = Get-ChildItem "$env:LOCALAPPDATA\Crane\*.exe" | Where-Object Name -notlike 'unins*' | Select-Object -First 1
-          $p = Start-Process $app.FullName -PassThru
-          cd .github/smoke
-          npm init -y | Out-Null
-          npm install playwright-core playwright --ignore-scripts | Out-Null
-          node drive.mjs
-          $code = $LASTEXITCODE
-          "app still running: $(-not $p.HasExited)"
-          exit $code
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shots
-          path: .github/smoke/shots
-          if-no-files-found: warn
-      - name: Uninstall
-        shell: pwsh
-        run: |
-          Get-Process crane* | Stop-Process -Force
-          $p = Start-Process "$env:LOCALAPPDATA\Crane\uninstall.exe" -ArgumentList '/S' -Wait -PassThru
-          "exit code $($p.ExitCode)"
+          winget install --manifest .github/smoke/manifest --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -like 'Crane*' | Format-List DisplayName, DisplayVersion, Publisher
+          Get-ChildItem "$env:ProgramFiles\Crane"
