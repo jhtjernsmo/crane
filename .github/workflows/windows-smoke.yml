@@ -1,6 +1,6 @@
 name: winget manifest test
 
-# Validates the winget manifest and installs, lists and removes Crane with it.
+# Compares a per-user install of Crane with one of a package already in winget.
 on:
   push:
     branches: ["test/windows-smoke"]
@@ -13,35 +13,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [user, machine]
+        include:
+          - { name: crane-local, app: Crane, args: "--manifest .github/smoke/manifest", smartscreen: "on" }
+          - { name: fjord-local, app: Fjord, args: "--manifest .github/smoke/fjord", smartscreen: "on" }
+          - { name: fjord-from-winget, app: Fjord, args: "--id jhtjernsmo.Fjord --source winget", smartscreen: "on" }
+          - { name: crane-local-no-smartscreen, app: Crane, args: "--manifest .github/smoke/manifest", smartscreen: "off" }
+    name: ${{ matrix.name }}
     runs-on: windows-2025
-    timeout-minutes: 12
+    timeout-minutes: 10
     defaults:
       run:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
-      - run: winget validate --manifest .github/smoke/manifest --ignore-warnings
       - run: winget settings --enable LocalManifestFiles
-      - name: Install with a time limit
+      - name: No SmartScreen on this throwaway machine
+        if: matrix.smartscreen == 'off'
         run: |
-          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Format-List name, pv
-          $p = Start-Process winget -ArgumentList 'install --manifest .github/smoke/manifest --scope ${{ matrix.scope }} --silent --accept-package-agreements --accept-source-agreements --disable-interactivity --verbose-logs' -PassThru -NoNewWindow -RedirectStandardOutput out.txt
+          New-Item HKLM:\SOFTWARE\Policies\Microsoft\Windows\System -Force | Out-Null
+          Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\System EnableSmartScreen 0 -Type DWord
+      - name: Install
+        run: |
+          $p = Start-Process winget -ArgumentList 'install ${{ matrix.args }} --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity' -PassThru -NoNewWindow -RedirectStandardOutput out.txt
           $h = $p.Handle
-          $done = $p.WaitForExit(150000)
+          $done = $p.WaitForExit(120000)
           Get-Content out.txt | Where-Object { $_ -match '[A-Za-z]{4}' }
-          "finished: $done, exit code: $($p.ExitCode)"
-          if (-not $done) {
-            Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'crane|webview|edge|msiexec|setup|winget' } | Format-List Name, ProcessId, ParentProcessId, CommandLine
-            Get-ChildItem "$env:LOCALAPPDATA\Crane" -ErrorAction SilentlyContinue
-          }
-          Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir" -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content | Select-String 'Installer args|ShellExecute|process|Starting' | Select-Object -Last 15
-          if (-not $done -or $p.ExitCode) { exit 1 }
-      - name: Listed and started
-        run: |
-          winget list --name Crane --accept-source-agreements --disable-interactivity
-          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Crane*' | Format-List DisplayName, DisplayVersion, Publisher, UninstallString
-          $exe = "$env:LOCALAPPDATA\Crane\crane.exe", "$env:ProgramFiles\Crane\crane.exe" | Where-Object { Test-Path $_ } | Select-Object -First 1
-          $p = Start-Process $exe -PassThru; Start-Sleep 8
-          "started $exe, still running: $(-not $p.HasExited)"
-          Stop-Process $p -Force
+          "RESULT finished: $done, exit code: $($p.ExitCode), smartscreen process: $((Get-Process smartscreen -ErrorAction SilentlyContinue).Count)"
+          "RESULT installed: $(Test-Path "$env:LOCALAPPDATA\${{ matrix.app }}")"
+          Get-Process | Where-Object MainWindowTitle | ForEach-Object { "RESULT window: $($_.Name) - $($_.MainWindowTitle)" }
