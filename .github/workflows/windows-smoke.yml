@@ -1,0 +1,64 @@
+name: Windows smoke test
+
+# Builds the installer, installs it, and clicks through the installed app.
+on:
+  push:
+    branches: ["test/windows-smoke"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: ui
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the installer
+        shell: bash
+        run: |
+          echo '{"bundle":{"createUpdaterArtifacts":false}}' > smoke.json
+          npx --prefix ui tauri build --bundles nsis,msi --config smoke.json
+          cargo build -p crane-demo-api --release
+      - name: Install without questions
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe
+          $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          "exit code $($p.ExitCode)"
+          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Crane*' | Format-List *
+          Get-ChildItem "$env:LOCALAPPDATA\Crane"
+      - name: Click through the installed app
+        shell: pwsh
+        run: |
+          $env:BIND = '127.0.0.1:8097'
+          Start-Process target/release/crane-demo-api.exe
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Crane\*.exe" | Where-Object Name -notlike 'unins*' | Select-Object -First 1
+          $p = Start-Process $app.FullName -PassThru
+          cd .github/smoke
+          npm init -y | Out-Null
+          npm install playwright-core playwright --ignore-scripts | Out-Null
+          node drive.mjs
+          $code = $LASTEXITCODE
+          "app still running: $(-not $p.HasExited)"
+          exit $code
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots
+          path: .github/smoke/shots
+          if-no-files-found: warn
+      - name: Uninstall
+        shell: pwsh
+        run: |
+          Get-Process crane* | Stop-Process -Force
+          $p = Start-Process "$env:LOCALAPPDATA\Crane\uninstall.exe" -ArgumentList '/S' -Wait -PassThru
+          "exit code $($p.ExitCode)"
