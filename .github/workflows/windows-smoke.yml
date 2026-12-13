@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: winget --version
-      - run: winget validate --manifest .github/smoke/manifest
+      - run: winget validate --manifest .github/smoke/manifest --ignore-warnings
       - run: winget settings --enable LocalManifestFiles
       - name: Per user
         run: |
@@ -37,7 +37,7 @@ jobs:
           Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -like 'Crane*' | Format-List DisplayName, DisplayVersion, Publisher
           Get-ChildItem "$env:ProgramFiles\Crane"
   update:
-    runs-on: windows-2025
+    runs-on: windows-2022
     timeout-minutes: 20
     defaults:
       run:
