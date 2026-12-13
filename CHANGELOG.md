@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 - Find in the answer (Ctrl+F) with a match count, copy the whole body, wrap long lines, and fold JSON objects and arrays.
 - Cancel a request that is on its way. Crane drops it and closes the connection.

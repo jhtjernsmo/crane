@@ -259,7 +259,9 @@ table.kv { width: 100%; border-collapse: collapse; table-layout: fixed; font: 13
 table.kv td { border-bottom: 1px solid var(--line); padding: 0; }
 table.kv .tick { width: 30px; text-align: center; }
 table.kv .del { width: 30px; text-align: center; }
-table.kv .val { position: relative; width: 58%; }
+table.kv .val { position: relative; width: 48%; }
+/* Chrome and Edge keep room for an arrow on fields with suggestions, which cuts off "Authorization". */
+table.kv input::-webkit-calendar-picker-indicator { display: none !important; }
 table.kv input:not([type='checkbox']) { width: 100%; border: 0; background: transparent; padding: 9px 6px; outline: none; }
 table.kv input:not([type='checkbox']):focus, ul.lines input:focus { background: var(--raise); box-shadow: inset 0 -2px 0 var(--focus); }
 table.kv input[type='checkbox'] { vertical-align: middle; }
