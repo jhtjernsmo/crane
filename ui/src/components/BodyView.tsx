@@ -46,7 +46,7 @@ export function BodyView({ body, contentType, truncated }: { body: string; conte
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'f' || document.querySelector('[role="dialog"], dialog[open]')) return
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'f' || document.querySelector('[aria-modal="true"]')) return
       e.preventDefault()
       find.current?.focus()
       find.current?.select()

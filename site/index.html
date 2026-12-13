@@ -61,12 +61,12 @@ Authorization: Bearer <span class="key">demo-key-4471</span>
 <section id="features"><div class="wrap two"><div><h2>Your keys stay in the keyring</h2>
   <p>Mark a variable as secret and its value goes to the system keyring: Secret Service on Linux, Keychain on macOS, Credential Manager on Windows. The app can store it but never read it back.</p>
   <ul><li>Environments like Local, Test and Prod, used as <code>{{base}}</code> and <code>{{token}}</code></li><li>Production asks before anything changes data</li><li>CA files, client certificates and proxies for internal APIs</li></ul></div>
-  <div class="shot"><img src="images/environments-crop.png" width="1320" height="630" loading="lazy" alt="The environment editor with a plain variable and a secret one stored in the keyring."></div></div></section>
+  <div class="shot"><img src="images/environments-crop.png" width="1255" height="622" loading="lazy" alt="The Environments page with two plain variables and a token stored in the keyring."></div></div></section>
 
 <section><div class="wrap two flip"><div><h2>Requests are files you can commit</h2>
   <p>Open a folder and every request is a <code>.http</code> file, the same format VS Code REST Client and JetBrains IDEs read.</p>
   <p>Before anything is written, Crane scans it for keys and tokens. One click moves what it finds into the keyring.</p></div>
-  <div><div class="shot"><img src="images/secret-crop.png" width="1000" height="440" loading="lazy" alt="Crane refusing to save a token into a file, offering to move it to the keyring instead."></div>
+  <div><div class="shot"><img src="images/secret-crop.png" width="1000" height="464" loading="lazy" alt="Crane refusing to save a token into a file, offering to move it to the keyring instead."></div>
 <pre class="code"><span class="c"># @name Create order
 # @expect status 201</span>
 <span class="k">POST</span> {{base}}/orders
@@ -78,7 +78,7 @@ Content-Type: application/json
 <section><div class="wrap two"><div><h2>Check the answers, here and in CI</h2>
   <p>Write checks as lines in the file: <code>status 2xx</code>, <code>time &lt; 500ms</code>, <code>json $.id = {{user_id}}</code>. Keep a value for the next request with <code>@save</code>.</p>
   <p>Run all sends a folder and shows what failed. <code>crane-cli</code> does the same in CI, with JUnit output and secrets from environment variables.</p></div>
-  <div><div class="shot"><img src="images/run-all.png" width="1920" height="1200" loading="lazy" alt="Run all showing one request passed and one failed, with the failing check."></div>
+  <div><div class="shot"><img src="images/run-all.png" width="1920" height="1200" loading="lazy" alt="Run all with nine requests: eight passed, and the failed one is open with the check that failed."></div>
 <pre class="code">$ crane-cli run api-tests --env CI --stack
 <span class="ok">PASS</span>  POST   200  01-login.http        84 ms
 <span class="ok">PASS</span>  GET    200  orders/list.http     31 ms
@@ -89,7 +89,7 @@ Content-Type: application/json
 <section id="containers"><div class="wrap two flip"><div><h2>Start what your API needs, without Docker</h2>
   <p>Crane has its own container engine. It pulls images straight from Docker Hub or GHCR and runs them rootless, each in its own namespaces, with no internet and ports only on 127.0.0.1.</p>
   <p>A <code>crane.toml</code> next to your requests starts the database and the API in order, and waits until each is ready.</p></div>
-  <div><div class="shot"><img src="images/stack-crop.png" width="1920" height="760" loading="lazy" alt="The Containers view in dark mode with a running stack and the database's log."></div>
+  <div><div class="shot"><img src="images/stack-crop.png" width="1920" height="760" loading="lazy" alt="The Containers view in dark mode: the API stands on the database and the cache it waits for, with the database log beside it."></div>
 <pre class="code"><span class="k">[[service]]</span>
 name = "db"
 image = "postgres:16-alpine"

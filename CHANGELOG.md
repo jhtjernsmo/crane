@@ -4,10 +4,18 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 - Find in the answer (Ctrl+F) with a match count, copy the whole body, wrap long lines, and fold JSON objects and arrays.
 - Cancel a request that is on its way. Crane drops it and closes the connection.
 - Answers with more than 2000 lines draw only the lines in view.
+
+### Changed
+- A new look on every page, light and dark. The top of the window has the colour of the method (blue GET, orange POST, brown PATCH, purple PUT, red DELETE), and saved requests are painted the same way. The method is always written out too.
+- Containers are drawn as a stack, with each one standing on those it waits for. The log has its own panel.
+- Environments have their own page, with safety and network settings next to the variables. Leaving it with unsaved changes asks first.
+- Run all has its own page: every request in a list, and the checks of the one you pick beside it.
 
 ### Fixed
 - Opening another request no longer leaves the previous request's answer on screen. Each request keeps its own answer while Crane is open.

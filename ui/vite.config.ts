@@ -6,5 +6,7 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: { port: 5174, strictPort: true },
+  // The app's content policy only loads fonts from files, so none may be inlined.
+  build: { assetsInlineLimit: 0 },
   test: { environment: 'jsdom', setupFiles: ['./tests/setup.ts'] },
 })

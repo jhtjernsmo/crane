@@ -9,7 +9,6 @@ export function StartHint({ onPick }: { onPick: (method: string, url: string) =>
   return (
     <div className="start">
       <p>Type an address and press <b>Send</b>. You can leave out http:// and https://, Crane picks the right one.</p>
-      <div className="lbl">Try one</div>
       <ul>
         {EXAMPLES.map((e) => (
           <li key={e.url}>

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { type EnvFile, type Network, NO_NETWORK } from '../api'
 import { type Row, isSecretName, row } from '../request'
 import { looksLikeSecret } from '../secretScan'
+import { Band } from './Band'
 import { KeyValueTable } from './KeyValueTable'
 import { NetworkFields } from './NetworkFields'
 import type { Environments } from '../useEnvironments'
@@ -59,7 +60,8 @@ function VarRow({ v, stored, typed, onChange, onTyped, onRemove, isBlank }: {
               type="password"
               value={typed ?? ''}
               onChange={(e) => onTyped(e.target.value)}
-              placeholder={stored && v.name === v.savedName ? 'stored in keyring · type to replace' : 'type the secret value'}
+              title={stored ? 'Type here to replace the stored value' : undefined}
+              placeholder={stored && v.name === v.savedName ? 'stored in keyring' : 'type the secret value'}
               aria-label={`Secret value for ${v.name || 'new variable'}`}
               autoComplete="off"
             />
@@ -95,7 +97,14 @@ function VarRow({ v, stored, typed, onChange, onTyped, onRemove, isBlank }: {
   )
 }
 
-export function EnvEditor({ envs, onClose, insecureOff = null }: { envs: Environments; onClose: () => void; insecureOff?: string | null }) {
+/** Nothing is kept until Save. `onLeave` is asked for by Cancel and Escape, and may ask first. */
+export function EnvEditor({ envs, onClose, onLeave, onDirty, insecureOff = null }: {
+  envs: Environments
+  onClose: () => void
+  onLeave: () => void
+  onDirty: (dirty: boolean) => void
+  insecureOff?: string | null
+}) {
   const [list, setList] = useState<EditEnv[]>(() =>
     envs.list.environments.map((e) => ({
       ...e,
@@ -110,17 +119,18 @@ export function EnvEditor({ envs, onClose, insecureOff = null }: { envs: Environ
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const dialog = useRef<HTMLDivElement>(null)
-
   useEffect(() => {
-    dialog.current?.querySelector<HTMLElement>('input, button')?.focus()
-  }, [])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !saving && !document.querySelector('[aria-modal="true"]') && onLeave()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onLeave, saving])
+
+  const [untouched] = useState(() => JSON.stringify(list))
+  const dirty = JSON.stringify(list) !== untouched || list.some((e) => e.vars.some((v) => v.secret && typed[v.key]))
+  useEffect(() => {
+    onDirty(dirty)
+    return () => onDirty(false)
+  }, [dirty, onDirty])
 
   const env = list.find((e) => e.id === selected) ?? null
   const updateEnv = (patch: Partial<EditEnv>) => setList((l) => l.map((e) => (e.id === selected ? { ...e, ...patch } : e)))
@@ -179,37 +189,43 @@ export function EnvEditor({ envs, onClose, insecureOff = null }: { envs: Environ
   }
 
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog env-editor" role="dialog" aria-modal="true" aria-labelledby="env-title" ref={dialog}>
-        <div className="dialog-head">
-          <h2 id="env-title" className="lbl">Environments</h2>
-          <button type="button" className="link push" onClick={onClose}>Close</button>
-        </div>
-        <div className="env-cols">
-          <nav aria-label="Environment list">
-            <ul>
-              {list.map((e) => (
-                <li key={e.id}>
-                  <button type="button" className={e.id === selected ? 'sel' : ''} onClick={() => { setSelected(e.id); setConfirmDelete(false) }}>
-                    {e.name || 'Unnamed'} {e.production && <span className="prod-tag">prod</span>}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="link" onClick={add}>Add environment</button>
-          </nav>
-          {env ? (
-            <div className="env-body">
-              <div className="env-fields">
-                <label>
-                  <span className="lbl">Name</span>
-                  <input value={env.name} onChange={(e) => updateEnv({ name: e.target.value })} aria-label="Environment name" />
-                </label>
-                <label className="check">
-                  <input type="checkbox" checked={env.production} onChange={(e) => updateEnv({ production: e.target.checked, network: e.target.checked ? { ...env.network, insecure: false } : env.network })} />
-                  Production: ask before POST, PUT, PATCH and DELETE
-                </label>
-              </div>
+    <div className="page" role="region" aria-label="Environments">
+      <Band title="Environments" about={env && `Editing ${env.name || 'unnamed'}`}>
+        <button type="button" className="band-quiet" onClick={onLeave} disabled={saving}>Cancel</button>
+        <button type="button" className="band-main" onClick={() => void save()} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+      </Band>
+      <aside>
+        <nav aria-label="Environment list">
+          <ul className="env-list">
+            {list.map((e) => (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  className={`${e.id === selected ? 'sel' : ''}${e.production ? ' prod' : ''}`}
+                  aria-current={e.id === selected || undefined}
+                  onClick={() => { setSelected(e.id); setConfirmDelete(false) }}
+                >
+                  <b>{e.name || 'Unnamed'}</b>
+                  <span>{e.production ? 'Production' : e.vars.length === 1 ? '1 variable' : `${e.vars.length} variables`}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <button type="button" className="link pad add-env" onClick={add}>Add environment</button>
+      </aside>
+      <main className={env ? 'env-page' : 'whole'}>
+        {(error || envs.list.keyringProblem) && (
+          <p className="problem env-problem" role="alert">{error ?? `The system keyring did not answer: ${envs.list.keyringProblem}`}</p>
+        )}
+        {env ? (
+          <>
+            <section>
+              <label className="net-field env-name">
+                <span className="lbl">Name</span>
+                <input value={env.name} onChange={(e) => updateEnv({ name: e.target.value })} aria-label="Environment name" autoFocus />
+              </label>
+              <h2>Variables</h2>
               <table className="kv env-vars" aria-label="Variables">
                 <thead>
                   <tr>
@@ -238,30 +254,36 @@ export function EnvEditor({ envs, onClose, insecureOff = null }: { envs: Environ
                 Use them as <span className="mono">{'{{name}}'}</span> in the address, headers or body. Secret values go straight to the system keyring: they are never
                 written to a file, never shown again, and hidden if a server sends them back.
               </p>
-              <div className="env-headers">
-                <span className="lbl">Default headers</span>
-                <KeyValueTable
-                  label="Default headers"
-                  rows={env.headers}
-                  onChange={(headers) => updateEnv({ headers })}
-                  toggles={false}
-                  placeholders={['Accept', 'application/json']}
-                />
-                <p className="quiet small">
-                  Sent with every request in this environment, unless the request sets the same header. Content-Type is only sent with a body. Use{' '}
-                  <span className="mono">{'{{name}}'}</span> for secrets.
-                </p>
-              </div>
+              <h2>Default headers</h2>
+              <KeyValueTable
+                key={env.id}
+                label="Default headers"
+                rows={env.headers}
+                onChange={(headers) => updateEnv({ headers })}
+                toggles={false}
+                placeholders={['Accept', 'application/json']}
+              />
+              <p className="quiet small">
+                Sent with every request in this environment, unless the request sets the same header. Content-Type is only sent with a body. Use{' '}
+                <span className="mono">{'{{name}}'}</span> for secrets.
+              </p>
+            </section>
+            <section>
+              <h2>Safety</h2>
+              <label className="check">
+                <input type="checkbox" checked={env.production} onChange={(e) => updateEnv({ production: e.target.checked, network: e.target.checked ? { ...env.network, insecure: false } : env.network })} />
+                <span>Production: ask before POST, PUT, PATCH and DELETE</span>
+              </label>
               <NetworkFields
                 network={env.network}
                 production={env.production}
                 insecureOff={insecureOff}
                 onChange={(network) => updateEnv({ network })}
               />
-              <div className="row-gap">
+              <div className="row-gap env-delete">
                 {confirmDelete ? (
                   <>
-                    <span className="small">Delete {env.name || 'this environment'} and its stored secrets?</span>
+                    <span>Delete {env.name || 'this environment'} and its stored secrets?</span>
                     <button type="button" className="link danger" onClick={remove}>Delete</button>
                     <button type="button" className="link" onClick={() => setConfirmDelete(false)}>Keep</button>
                   </>
@@ -269,21 +291,12 @@ export function EnvEditor({ envs, onClose, insecureOff = null }: { envs: Environ
                   <button type="button" className="link danger" onClick={() => setConfirmDelete(true)}>Delete environment</button>
                 )}
               </div>
-            </div>
-          ) : (
-            <div className="env-body">
-              <p className="quiet">No environments yet. Add one for each place you send to, like Local and Prod.</p>
-            </div>
-          )}
-        </div>
-        {(error || envs.list.keyringProblem) && (
-          <p className="problem small" role="alert">{error ?? `The system keyring did not answer: ${envs.list.keyringProblem}`}</p>
+            </section>
+          </>
+        ) : (
+          <section><p className="quiet">No environments yet. Add one for each place you send to, like Local and Prod.</p></section>
         )}
-        <div className="dialog-foot">
-          <button type="button" className="btn-quiet" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn-main" onClick={() => void save()} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-        </div>
-      </div>
+      </main>
     </div>
   )
 }
