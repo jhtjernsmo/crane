@@ -17,7 +17,7 @@ const btn = (n) => page.getByRole('button', { name: n, exact: true })
 const must = (ok, what) => { if (!ok) throw new Error(what) }
 const pick = (label, value) => page.getByLabel(label, { exact: true }).selectOption(value)
 try {
-  await page.reload(); await page.evaluate(() => document.fonts.ready)
+  await page.getByRole('radio', { name: 'light' }).waitFor(); await page.waitForTimeout(1500)
   console.log('url', page.url(), 'fonts', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family)))
   await page.getByRole('radio', { name: 'light' }).click(); await shot('start')
   await page.getByLabel('Address').fill('http://127.0.0.1:8097/get?from=crane')
@@ -45,6 +45,6 @@ try {
   await pick('Method', 'DELETE'); await btn('Send').click(); await page.getByRole('alertdialog').or(page.getByRole('dialog')).first().waitFor(); await shot('production-asks'); await btn('Cancel').click()
   await page.getByRole('tab', { name: 'Containers' }).click(); await page.waitForTimeout(1500); await shot('containers')
   await page.getByRole('radio', { name: 'dark' }).click(); await shot('dark')
-} catch (e) { await shot('failed'); console.log('FAILED', e.message); process.exitCode = 1 }
+} catch (e) { console.log('FAILED', e.message); await shot('failed').catch(() => {}); process.exitCode = 1 }
 console.log('errors', errors)
 await browser.close().catch(() => {})
