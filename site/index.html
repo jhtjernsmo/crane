@@ -31,31 +31,45 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta name="theme-color" content="#cc430c">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="site.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script type="module" src="site.js?v=2"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <div class="top"><div class="wrap">
-  <nav aria-label="Main"><a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">CRANE</a><a class="wide" href="#security">Security</a><a class="wide" href="#containers">Containers</a><a class="wide" href="https://github.com/jhtjernsmo/crane/tree/main/docs">Docs</a><a href="#get-it">Download</a><a href="https://github.com/jhtjernsmo/crane">GitHub</a></nav>
-  <h1>Test APIs without handing over your keys.</h1>
-  <div class="lead"><p>Crane is an open source API client with no account and no cloud. Your keys stay in the keyring on your own computer.</p><a class="btn" href="#get-it">Download Crane</a></div>
+  <nav aria-label="Main"><a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">CRANE</a><a class="wide" href="#how">How it works</a><a class="wide" href="#security">Security</a><a class="wide" href="#containers">Containers</a><a class="wide" href="https://github.com/jhtjernsmo/crane/tree/main/docs">Docs</a><a href="#get-it">Download</a><a href="https://github.com/jhtjernsmo/crane">GitHub</a></nav>
 </div></div>
 
 <main id="main">
-<div class="wrap trip" id="trip">
-  <div><h2>What you write</h2><pre><span class="method">POST</span> {{base}}/orders
+<div class="trip" id="trip">
+  <div class="rail" aria-hidden="true"><div class="stage"><canvas></canvas></div></div>
+  <div class="opening" data-stop="hero"><div class="wrap pitch">
+    <h1>Test APIs without handing over your keys.</h1>
+    <div class="lead"><p>Crane is an open source API client with no account and no cloud. Your keys stay in the keyring on your own computer.</p><div class="actions"><a class="btn" href="#get-it">Download Crane</a><button type="button" class="btn pale" id="send">Send a request</button></div></div>
+  </div></div>
+  <div class="wrap stops">
+    <div class="stop" data-stop="write" id="how"><div class="card"><h2>What you write</h2><pre><span class="method">POST</span> {{base}}/orders
 Authorization: Bearer <span class="key">{{token}}</span>
 
-{ "item": "crane-001", "qty": 2 }</pre><button type="button" class="send" id="send">Send request</button></div>
-  <div><h2>What the server gets</h2><pre class="later"><span class="method">POST</span> https://api.example.com/orders
+{ "item": "crane-001", "qty": 2 }</pre><p>The file only has the key's name. The key itself is in the system keyring.</p></div></div>
+    <div class="stop" data-stop="server"><div class="card"><h2>What the server gets</h2><pre><span class="method">POST</span> https://api.example.com/orders
 Authorization: Bearer <span class="key">demo-key-4471</span>
 
-{ "item": "crane-001", "qty": 2 }</pre><p>Filled in right before sending, from the system keyring.</p></div>
-  <div><h2>What you see</h2><pre class="later"><span class="good">201 Created</span> <span class="quiet">84 ms</span>
+{ "item": "crane-001", "qty": 2 }</pre><p>Filled in right before sending, from the system keyring.</p></div></div>
+    <div class="stop" data-stop="see"><div class="card"><h2>What you see</h2><pre><span class="good">201 Created</span> <span class="quiet">84 ms</span>
 
 { "id": 318,
-  "auth": "Bearer <span class="hidden">token hidden</span>" }</pre><p>If the server repeats the key, Crane hides it.</p></div>
+  "auth": "Bearer <span class="hidden">token hidden</span>" }</pre><p>If the server repeats the key, Crane hides it.</p></div></div>
+    <div class="stop" data-stop="stack"><div class="card"><h2>The database first, then the API</h2><pre>[[service]]
+name = "db"
+image = "postgres:16-alpine"
+ready = { port = 5432 }
+
+[[service]]
+name = "api"
+image = "ghcr.io/your-org/api:latest"
+depends_on = ["db"]</pre><p>A <code>crane.toml</code> next to your requests starts what your API needs, in order, and waits until each service is ready.</p></div></div>
+  </div>
 </div>
 
 <section id="features"><div class="wrap two"><div><h2>Your keys stay in the keyring</h2>
@@ -67,7 +81,7 @@ Authorization: Bearer <span class="key">demo-key-4471</span>
   <p>Open a folder and every request is a <code>.http</code> file, the same format VS Code REST Client and JetBrains IDEs read.</p>
   <p>Before anything is written, Crane scans it for keys and tokens. One click moves what it finds into the keyring.</p></div>
   <div><div class="shot"><img src="images/secret-crop.png" width="1000" height="464" loading="lazy" alt="Crane refusing to save a token into a file, offering to move it to the keyring instead."></div>
-<pre class="code"><span class="c"># @name Create order
+<pre class="code" tabindex="0"><span class="c"># @name Create order
 # @expect status 201</span>
 <span class="k">POST</span> {{base}}/orders
 Authorization: Bearer {{token}}
@@ -79,7 +93,7 @@ Content-Type: application/json
   <p>Write checks as lines in the file: <code>status 2xx</code>, <code>time &lt; 500ms</code>, <code>json $.id = {{user_id}}</code>. Keep a value for the next request with <code>@save</code>.</p>
   <p>Run all sends a folder and shows what failed. <code>crane-cli</code> does the same in CI, with JUnit output and secrets from environment variables.</p></div>
   <div><div class="shot"><img src="images/run-all.png" width="1920" height="1200" loading="lazy" alt="Run all with nine requests: eight passed, and the failed one is open with the check that failed."></div>
-<pre class="code">$ crane-cli run api-tests --env CI --stack
+<pre class="code" tabindex="0">$ crane-cli run api-tests --env CI --stack
 <span class="ok">PASS</span>  POST   200  01-login.http        84 ms
 <span class="ok">PASS</span>  GET    200  orders/list.http     31 ms
 <span class="bad">FAIL</span>  GET    404  orders/get.http       9 ms
@@ -87,10 +101,9 @@ Content-Type: application/json
 2 passed, 1 failed, 0.4 s</pre></div></div></section>
 
 <section id="containers"><div class="wrap two flip"><div><h2>Start what your API needs, without Docker</h2>
-  <p>Crane has its own container engine. It pulls images straight from Docker Hub or GHCR and runs them rootless, each in its own namespaces, with no internet and ports only on 127.0.0.1.</p>
-  <p>A <code>crane.toml</code> next to your requests starts the database and the API in order, and waits until each is ready.</p></div>
+  <p>Crane has its own container engine. It pulls images straight from Docker Hub or GHCR and runs them rootless, each in its own namespaces, with no internet and ports only on 127.0.0.1.</p></div>
   <div><div class="shot"><img src="images/stack-crop.png" width="1920" height="760" loading="lazy" alt="The Containers view in dark mode: the API stands on the database and the cache it waits for, with the database log beside it."></div>
-<pre class="code"><span class="k">[[service]]</span>
+<pre class="code" tabindex="0"><span class="k">[[service]]</span>
 name = "db"
 image = "postgres:16-alpine"
 env = { POSTGRES_PASSWORD = "{{db_password}}" }
@@ -99,7 +112,7 @@ ready = { port = 5432 }</pre></div></div></section>
 
 <div class="dark" id="security"><div class="wrap"><div class="two top-align"><div><h2>What it protects, and where it stops</h2>
   <p>Every rule that matters is enforced in Rust, not only in the interface. Secrets are write-only from the UI, file access stays inside the folder you open, and production confirmations cannot be skipped.</p></div>
-<pre class="code"><span class="c"># /etc/crane/policy.toml</span>
+<pre class="code" tabindex="0"><span class="c"># /etc/crane/policy.toml</span>
 contact = "it-security@example.com"
 allowed_hosts = ["*.example.com", "localhost"]
 allow_saving_secrets = false
@@ -115,9 +128,9 @@ containers = false</pre></div>
     <div data-os="mac"><h3>macOS</h3><a data-asset="aarch64.dmg" href="https://github.com/jhtjernsmo/crane/releases/latest">Apple Silicon</a></div>
   </div>
   <div class="build"><div><p><code>crane-cli</code> is on the same <a href="https://github.com/jhtjernsmo/crane/releases">releases page</a>. Each release comes with an SBOM and a build attestation, so you can check it was built from the source by its CI:</p>
-<pre class="code">$ gh attestation verify crane.AppImage --repo jhtjernsmo/crane</pre></div>
+<pre class="code" tabindex="0">$ gh attestation verify crane.AppImage --repo jhtjernsmo/crane</pre></div>
   <div><p>To build it yourself you need Rust, Node.js and the <a href="https://tauri.app/start/prerequisites/">Tauri system packages</a>:</p>
-<pre class="code">$ git clone https://github.com/jhtjernsmo/crane
+<pre class="code" tabindex="0">$ git clone https://github.com/jhtjernsmo/crane
 $ cd crane &amp;&amp; npm --prefix ui install
 $ npx --prefix ui tauri build</pre></div></div>
   <div class="more"><a class="btn" href="https://github.com/jhtjernsmo/crane">View the source</a><a class="btn line" href="https://github.com/jhtjernsmo/crane/blob/main/CONTRIBUTING.md">Contribute</a></div></div></section>

@@ -11,7 +11,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .skip { position: absolute; left: 16px; top: -60px; background: var(--ink); color: #fff; padding: 10px 14px; z-index: 5; }
 .skip:focus { top: 12px; }
 
-.top { background: var(--orange); color: #fff; padding-bottom: 150px; }
+.top { background: var(--orange); color: #fff; }
 nav { display: flex; align-items: center; gap: 4px 26px; min-height: 72px; }
 nav a { text-decoration: none; padding: 10px 0; font-size: 17px; }
 nav a:hover { text-decoration: underline; }
@@ -27,18 +27,33 @@ p { text-wrap: pretty; } p + p, p + ul { margin-top: 14px; }
 .btn:hover { background: #000; } .btn:active { transform: translateY(1px); }
 .btn.line { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); } .btn.line:hover { background: var(--ink); color: #fff; }
 
-.trip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #f8f6f1; border: 1px solid var(--line); margin-top: -150px; }
-.trip > div { padding: 24px 26px 28px; display: flex; flex-direction: column; }
-.trip > div + div { border-left: 1px solid var(--line); }
-.trip h2 { font: 700 18px/1.3 Archivo, sans-serif; letter-spacing: 0; margin-bottom: 14px; }
-.trip pre { font-size: 14.5px; min-height: 130px; }
-.trip p { margin-top: auto; padding-top: 18px; font-size: 16px; color: var(--soft); }
-.send { margin-top: auto; align-self: flex-start; background: var(--orange); color: #fff; border: 0; font: 700 17px Archivo, sans-serif; min-height: 46px; padding: 0 20px; cursor: pointer; }
-.send:hover { background: #a93508; }
-.later { transition: opacity .2s; } .wait .later { opacity: 0; }
+/* The opening: a drawn harbour that stays in place while the examples scroll past. Without script the examples are a plain grid. */
+.trip { position: relative; background: var(--orange); color: #fff; padding-bottom: 72px; }
+.rail, .pale { display: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+button.btn { border: 0; font: 700 18px/1.5 Archivo, system-ui, sans-serif; cursor: pointer; }
+.btn.pale { background: #fff; color: var(--ink); } .btn.pale:hover { background: #f3e3d8; }
+.pitch { display: flow-root; }
+.stops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.card { background: #f8f6f1; color: var(--ink); padding: 26px 28px 28px; height: 100%; }
+.card h2 { font-size: 34px; margin-bottom: 16px; }
+.card pre { font-size: 14.5px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 14px 0; }
+.card p { margin-top: 16px; font-size: 17px; color: var(--soft); }
+.trip.on { padding: 0; }
+.trip.on .rail { display: block; position: absolute; inset: 0; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.stage canvas { display: block; width: 100%; height: 100%; }
+.trip.on .pale { display: inline-flex; }
+.trip.on .opening, .trip.on .stops { position: relative; pointer-events: none; }
+.trip.on .actions, .trip.on .card, .trip.on h1, .trip.on .lead p { pointer-events: auto; }
+.trip.on .opening { min-height: max(calc(100svh - 72px), 700px); }
+.trip.on .stops { display: block; }
+.trip.on .stop { scroll-margin-top: -25svh; min-height: 150svh; display: flex; align-items: center; } .trip.on .stop:last-child { min-height: 190svh; }
+.trip.on .card { width: 460px; height: auto; }
+
 pre, code { font-family: var(--mono); } pre { line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 code { font-size: .88em; overflow-wrap: anywhere; }
-.method { color: #2f5d8a; font-weight: 600; } .good { color: #2a6f36; font-weight: 600; } .quiet { color: #665f53; }
+.method { color: #b23a0c; font-weight: 600; } .good { color: #2a6f36; font-weight: 600; } .quiet { color: #665f53; }
 .key { background: #f6d9c9; color: #8f2d06; padding: 1px 3px; } .hidden { background: var(--ink); color: #fff; padding: 1px 6px; }
 
 section { padding: 120px 0 0; }
@@ -55,13 +70,18 @@ section { padding: 120px 0 0; }
 .get { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--ink); margin: 30px 0 44px; }
 .get > div { padding: 24px 26px; } .get > div + div { border-left: 2px solid var(--ink); } .get h3 { font-size: 24px; margin-bottom: 4px; } .get a { display: block; width: fit-content; padding: 9px 0; }
 .mine { background: var(--orange); color: #fff; }
-.build { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; } .build > div { display: flex; flex-direction: column; } .build .code { margin-top: 18px; } .more { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 12px; }
+.build { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; } .build > div { display: flex; flex-direction: column; } .build .code { margin-top: 18px; } .more { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 12px; }
 footer { margin-top: 120px; border-top: 1px solid var(--line); padding: 28px 0 44px; } footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; } footer a { padding: 6px 0; }
 
 @media (max-width: 1000px) {
   h1 { font-size: 68px; } h2 { font-size: 42px; }
   .two, .two.flip, .build { grid-template-columns: minmax(0, 1fr); gap: 30px; } .two.flip > :first-child { order: 0; }
-  .trip { grid-template-columns: minmax(0, 1fr); } .trip > div + div { border-left: 0; border-top: 1px solid var(--line); } .trip pre { min-height: 0; } .send { margin-top: 18px; }
+  .stops { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 999px) {
+  .trip.on .opening { min-height: calc(100svh - 72px); } .trip.on .pitch { padding-bottom: 0; } .trip.on .opening::after { content: ''; display: block; height: max(290px, 34svh); }
+  .trip.on .lead { margin-bottom: 0; }
+  .trip.on .stop, .trip.on .stop:last-child { min-height: 150svh; align-items: flex-end; padding-bottom: 27svh; } .trip.on .card { width: 100%; max-width: 560px; margin: 0 auto; }
 }
 @media (max-width: 700px) {
   body { font-size: 17px; } .wrap { width: calc(100% - 36px); } nav .wide { display: none; }
@@ -69,6 +89,7 @@ footer { margin-top: 120px; border-top: 1px solid var(--line); padding: 28px 0 4
   .lead { flex-direction: column; align-items: flex-start; } .lead p { font-size: 18px; }
   section { padding-top: 84px; } .dark { margin-top: 84px; padding: 80px 0; }
   .limits, .get { grid-template-columns: minmax(0, 1fr); gap: 30px; } .get { gap: 0; } .get > div + div { border-left: 0; border-top: 2px solid var(--ink); }
-  .code { padding: 18px; font-size: 13px; } .trip > div { padding: 20px; } .trip pre { font-size: 13.5px; } footer { margin-top: 84px; }
+  .code { padding: 18px; font-size: 13px; } .card { padding: 20px; } .card h2 { font-size: 28px; margin-bottom: 12px; } .card pre { font-size: 13px; line-height: 1.6; padding: 12px 0; } .card p { font-size: 16px; margin-top: 12px; } .actions .btn { padding: 0 17px; } footer { margin-top: 84px; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .later, .btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } .trip.on .pale { display: none; } }
+@media (max-width: 360px) { nav { gap: 4px 16px; } nav a { font-size: 16px; } }
