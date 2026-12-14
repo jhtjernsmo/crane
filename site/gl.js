@@ -1,7 +1,7 @@
 // A small WebGL2 renderer for the harbour: boxes with one sun, its shadow, and lettering on the front faces.
 const FLOATS = 17 // at, x axis, y axis, z axis, colour, material, lettering
 const SHADOW = 2048
-const COLS = 2, ROWS = 8
+const COLS = 2, ROWS = 3
 export const PLAIN = 0, RIBBED = 1, WATER = 2, FLAT = 3
 
 const IN = `layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 at;
@@ -31,7 +31,7 @@ void main(){
       wall *= 1.+inside*.1*sin(u*15.)*(1.-smoothstep(.1,.26,f)) - (1.-inside)*.07;
     }
     if(k.y>=0. && nl.z>.5) { vec2 uv = vec2(q.x+.5,q.y); float t = floor(k.y), f = k.y-t;
-      vec2 dx = dFdx(uv), dy = dFdy(uv); vec4 a = letters(t,uv), b = letters(min(t+1.,15.),uv);
+      vec2 dx = dFdx(uv), dy = dFdy(uv); vec4 a = letters(t,uv), b = letters(min(t+1.,5.),uv);
       vec4 l = f<=0. ? a : mix(a,b,step(uv.x,f)); wall = wall*(1.-l.a)+l.rgb; if(f>0.) wall += .5*smoothstep(.012,0.,abs(uv.x-f)); }
     float d = max(dot(nn,light),0.)*lit;
     c = wall*(.5+.12*(nn.y*.5+.5)+.2*max(nn.z,0.)+.48*d);
@@ -133,7 +133,7 @@ export function renderer(canvas, { most, bg, sun, middle, reach }) {
       const y = b.map((v, i) => v - a[i]), z = norm(cross(Math.abs(norm(y)[2]) > 0.9 ? [1, 0, 0] : norm(cross([0, 0, 1], y)), y)), x = norm(cross(y, z))
       put(a, x.map((v) => v * thick), y, z.map((v) => v * thick), color, PLAIN, -1)
     },
-    /** Lettering: a canvas with 2 by 8 tiles. */
+    /** Lettering: a canvas with 2 by 3 tiles. */
     letter(picture) {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, signs)
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)

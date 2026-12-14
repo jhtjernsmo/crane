@@ -1,4 +1,4 @@
-import { start } from './harbour.js'
+import { start } from './harbour.js?v=2'
 
 // The harbour behind the opening. Without WebGL the text and the examples stand on their own.
 const trip = document.getElementById('trip')

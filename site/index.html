@@ -31,8 +31,8 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta name="theme-color" content="#cc430c">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=3">
-  <script type="module" src="site.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script type="module" src="site.js?v=3"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -60,15 +60,6 @@ Authorization: Bearer <span class="key">demo-key-4471</span>
 
 { "id": 318,
   "auth": "Bearer <span class="hidden">token hidden</span>" }</pre><p>If the server repeats the key, Crane hides it.</p></div></div>
-    <div class="stop" data-stop="stack"><div class="card"><h2>The database first, then the API</h2><pre>[[service]]
-name = "db"
-image = "postgres:16-alpine"
-ready = { port = 5432 }
-
-[[service]]
-name = "api"
-image = "ghcr.io/your-org/api:latest"
-depends_on = ["db"]</pre><p>A <code>crane.toml</code> next to your requests starts what your API needs, in order, and waits until each service is ready.</p></div></div>
   </div>
 </div>
 
@@ -101,7 +92,8 @@ Content-Type: application/json
 2 passed, 1 failed, 0.4 s</pre></div></div></section>
 
 <section id="containers"><div class="wrap two flip"><div><h2>Start what your API needs, without Docker</h2>
-  <p>Crane has its own container engine. It pulls images straight from Docker Hub or GHCR and runs them rootless, each in its own namespaces, with no internet and ports only on 127.0.0.1.</p></div>
+  <p>Crane has its own container engine. It pulls images straight from Docker Hub or GHCR and runs them rootless, each in its own namespaces, with no internet and ports only on 127.0.0.1.</p>
+  <p>A <code>crane.toml</code> next to your requests starts the database and the API in order, and waits until each is ready.</p></div>
   <div><div class="shot"><img src="images/stack-crop.png" width="1920" height="760" loading="lazy" alt="The Containers view in dark mode: the API stands on the database and the cache it waits for, with the database log beside it."></div>
 <pre class="code" tabindex="0"><span class="k">[[service]]</span>
 name = "db"
