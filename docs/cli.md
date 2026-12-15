@@ -22,6 +22,14 @@ A GitHub Actions job:
     CRANE_VAR_password: ${{ secrets.API_PASSWORD }}
 ```
 
+## For AI agents
+
+```sh
+claude mcp add crane -- crane-cli mcp
+```
+
+`crane-cli mcp` serves the Model Context Protocol on stdin and stdout, so an agent can start the stack, run requests and read what failed. Secrets stay hidden and only go to hosts their environment allows; production environments are refused. See [mcp.md](mcp.md).
+
 ## Importing
 
 ```sh

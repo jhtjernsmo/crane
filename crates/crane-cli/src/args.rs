@@ -3,13 +3,15 @@
 use std::path::PathBuf;
 
 pub const USAGE: &str = "Usage: crane-cli run <folder or .http file> [--env NAME] [--var NAME=VALUE]... [--junit FILE] [--bail] [--stack]
-       crane-cli import <export file or Bruno folder> [--into FOLDER] [--envs FILE]";
+       crane-cli import <export file or Bruno folder> [--into FOLDER] [--envs FILE]
+       crane-cli mcp [--envs FILE]";
 
 pub const HELP: &str = "crane-cli: runs Crane collections and checks the answers.
 
 Usage:
   crane-cli run <folder or .http file> [options]
   crane-cli import <export file or Bruno folder> [--into FOLDER] [--envs FILE]
+  crane-cli mcp [--envs FILE]
 
 Import:
   Reads a Postman collection or environment (v2 JSON), an Insomnia v4
@@ -18,6 +20,13 @@ Import:
   environments are added to the app's environments file (or FILE), with
   secret values in the system keyring. Close the app first, or it may
   save over the new environments.
+
+MCP:
+  Serves the Model Context Protocol over stdin and stdout, so an AI agent
+  can start a stack, run requests and read what failed. Secrets are hidden
+  in everything it gets back and only sent to the hosts each environment
+  allows (secretHosts; this computer if none). Production environments are
+  refused. See docs/mcp.md.
 
 Run options:
   --env NAME           Use this environment's variables (by name or id).
@@ -64,10 +73,16 @@ pub struct ImportArgs {
     pub envs: Option<PathBuf>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct McpArgs {
+    pub envs: Option<PathBuf>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     Run(Args),
     Import(ImportArgs),
+    Mcp(McpArgs),
     Help,
     Version,
 }
@@ -78,6 +93,7 @@ pub fn parse(mut it: impl Iterator<Item = String>) -> Result<Command, String> {
         Some("-V" | "--version") => return Ok(Command::Version),
         Some("run") => {}
         Some("import") => return parse_import(it),
+        Some("mcp") => return parse_mcp(it),
         Some(other) => return Err(format!("unknown command \"{other}\"")),
     }
     let mut path = None;
@@ -138,6 +154,18 @@ fn parse_import(mut it: impl Iterator<Item = String>) -> Result<Command, String>
     Ok(Command::Import(a))
 }
 
+fn parse_mcp(mut it: impl Iterator<Item = String>) -> Result<Command, String> {
+    let mut a = McpArgs { envs: None };
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--envs" => a.envs = Some(it.next().ok_or("--envs needs a value")?.into()),
+            "-h" | "--help" => return Ok(Command::Help),
+            other => return Err(format!("mcp takes only --envs, not \"{other}\"")),
+        }
+    }
+    Ok(Command::Mcp(a))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,5 +205,12 @@ mod tests {
         assert_eq!(here.into, PathBuf::from("."));
         assert!(p("import").unwrap_err().contains("needs an export"));
         assert!(p("import a b").unwrap_err().contains("only one"));
+    }
+
+    #[test]
+    fn reads_mcp() {
+        assert_eq!(p("mcp").unwrap(), Command::Mcp(McpArgs { envs: None }));
+        assert_eq!(p("mcp --envs e.json").unwrap(), Command::Mcp(McpArgs { envs: Some("e.json".into()) }));
+        assert!(p("mcp --yes-production").unwrap_err().contains("only --envs"));
     }
 }

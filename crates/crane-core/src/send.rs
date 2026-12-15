@@ -72,6 +72,10 @@ pub struct SendOptions {
     /// checks may be skipped. Checked here, for the first address and for
     /// every redirect.
     pub policy: Arc<Policy>,
+    /// When set, the first address and every redirect must also be one of
+    /// these hosts. Set by runs for agents on requests that carry a secret,
+    /// so the secret only goes where its environment allows.
+    pub secret_hosts: Option<Arc<Vec<String>>>,
 }
 
 impl Default for SendOptions {
@@ -81,6 +85,7 @@ impl Default for SendOptions {
             user_agent: concat!("Crane/", env!("CARGO_PKG_VERSION")).into(),
             network: Network::default(),
             policy: Arc::new(Policy::default()),
+            secret_hosts: None,
         }
     }
 }
@@ -92,10 +97,11 @@ pub async fn send(spec: &RequestSpec, opts: &SendOptions) -> Result<Response, Se
     }
     let (builder, phases) = timed_builder(&opts.user_agent);
     let policy = Arc::clone(&opts.policy);
+    let secret_hosts = opts.secret_hosts.clone();
     let redirects = reqwest::redirect::Policy::custom(move |attempt| {
         if attempt.previous().len() >= MAX_REDIRECTS {
             attempt.error(Refused(format!("More than {MAX_REDIRECTS} redirects.")))
-        } else if let Err(why) = policy.check_url(attempt.url()) {
+        } else if let Err(why) = may_send_to(&policy, secret_hosts.as_deref(), attempt.url()) {
             attempt.error(Refused(why))
         } else {
             attempt.follow()
@@ -105,7 +111,7 @@ pub async fn send(spec: &RequestSpec, opts: &SendOptions) -> Result<Response, Se
     let url = normalize_url(&spec.url)?;
     let parsed = reqwest::Url::parse(&url).map_err(|_| SendError::BadUrl(spec.url.trim().to_string()))?;
     let place = place_of(&parsed);
-    opts.policy.check_url(&parsed).map_err(SendError::Blocked)?;
+    may_send_to(&opts.policy, opts.secret_hosts.as_deref(), &parsed).map_err(SendError::Blocked)?;
     let method = Method::from_bytes(spec.method.trim().to_ascii_uppercase().as_bytes()).map_err(|_| SendError::BadMethod(spec.method.clone()))?;
 
     let mut builder = client.request(method, parsed).timeout(timeout);
@@ -155,6 +161,18 @@ pub async fn send(spec: &RequestSpec, opts: &SendOptions) -> Result<Response, Se
             total_ms: ms(done - started),
         },
     })
+}
+
+/// The organisation's policy, then the hosts a secret may go to, if set.
+fn may_send_to(policy: &Policy, secret_hosts: Option<&Vec<String>>, url: &reqwest::Url) -> Result<(), String> {
+    policy.check_url(url)?;
+    let host = url.host_str().unwrap_or_default();
+    match secret_hosts {
+        Some(list) if !crate::policy::host_in(list, host) => Err(format!(
+            "Not sent: this request carries a secret, and {host} is not a host its environment allows secrets to go to. Add it to the environment's secretHosts if it should be."
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Hides secret values that the server sent back, in the body, headers and URL.

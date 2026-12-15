@@ -35,6 +35,7 @@ Crane is built the other way round:
 | **Environments** | `{{variables}}` per environment, secrets in the keyring, CA files, client certificates and proxies for internal APIs. |
 | **Checks** | `status 2xx`, `time < 500ms`, `json $.id = {{user_id}}` in the file; Run all sends a folder and shows what failed. |
 | **crane-cli** | The same run in CI, with JUnit output and secrets from environment variables. |
+| **For AI agents** | `crane-cli mcp` lets an agent start the stack, run the checks and read why one failed, without seeing your secrets or touching production. |
 | **Containers** | Crane's own rootless container engine: pull images, run them in their own namespaces, read their logs. No Docker or Podman. |
 | **Stacks** | A `crane.toml` lists the services your API needs; Start stack runs them in order and waits until each is ready. |
 
@@ -79,6 +80,7 @@ Containers run on Linux; see [docs/containers.md](docs/containers.md) for what t
 - [Checks and runs](docs/checks.md)
 - [Importing from Postman, Bruno and Insomnia](docs/import.md)
 - [crane-cli](docs/cli.md)
+- [Crane for AI agents: crane-cli mcp](docs/mcp.md)
 - [Stacks: crane.toml](docs/stacks.md)
 - [The container engine](docs/containers.md)
 - [Security and the policy file](SECURITY.md)

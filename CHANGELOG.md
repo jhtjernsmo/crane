@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- `crane-cli mcp`, an MCP server for AI agents with three tools: `start_stack`, `run_requests` and `get_failures`. Failures come with the failed check, the start of the answer and the services' last log lines, secrets hidden. Production environments are refused. See [docs/mcp.md](docs/mcp.md).
+- `secretHosts` on an environment: the hosts its secrets may be sent to when an agent runs requests, redirects included. Without it, only this computer.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

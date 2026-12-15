@@ -162,6 +162,17 @@ describe('leaving the environments page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Environments' }))
   }
 
+  it('keeps the hosts secrets may go to, set outside the app, when saving', async () => {
+    preview.reset({ active: 'local', environments: [{ ...local, secretHosts: ['api.example.com'] }] })
+    render(<App />)
+    await screen.findByRole('option', { name: 'Local' })
+    fireEvent.click(screen.getByRole('button', { name: 'Environments' }))
+    type('Value for base', 'other:1')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Environments' })).toBeNull())
+    expect(preview.list().environments[0].secretHosts).toEqual(['api.example.com'])
+  })
+
   it('goes straight back when nothing changed', async () => {
     await open()
     fireEvent.keyDown(window, { key: 'Escape' })

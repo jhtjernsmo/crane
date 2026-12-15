@@ -147,6 +147,7 @@ async fn fills_in_variables_and_hides_secrets_the_server_echoes() {
         production: false,
         network: Default::default(),
         headers: vec![],
+        secret_hosts: vec![],
         vars: vec![Var { name: "base".into(), value: addr, secret: false }, Var { name: "token".into(), value: String::new(), secret: true }],
     };
     let mut s = spec("GET", "{{base}}/me?key={{token}}");
@@ -202,6 +203,17 @@ contact = "it@example.com""#,
 
     let addr = serve_once(|_| http("200 OK", "text/plain", b"fine"));
     assert_eq!(send(&spec("GET", &addr), &only_local).await.unwrap().body.as_deref(), Some("fine"));
+}
+
+#[tokio::test]
+async fn secret_hosts_hold_for_redirects_too() {
+    let locked = SendOptions { secret_hosts: Some(std::sync::Arc::new(vec!["127.0.0.1".into()])), ..opts() };
+    let addr = serve_once(|_| b"HTTP/1.1 307 Temporary Redirect\r\nLocation: http://example.com/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
+    let err = send(&spec("GET", &addr), &locked).await.unwrap_err();
+    assert!(matches!(&err, SendError::Blocked(m) if m.starts_with("Not sent") && m.contains("example.com")), "{err:?}");
+
+    let addr = serve_once(|_| http("200 OK", "text/plain", b"fine"));
+    assert_eq!(send(&spec("GET", &addr), &locked).await.unwrap().body.as_deref(), Some("fine"));
 }
 
 #[tokio::test]
