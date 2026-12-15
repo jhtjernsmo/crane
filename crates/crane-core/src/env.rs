@@ -39,6 +39,12 @@ pub struct Environment {
     /// `Content-Type` is only added to requests that have a body.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub headers: Vec<Header>,
+    /// Hosts this environment's secrets may be sent to when an agent runs
+    /// requests through `crane-cli mcp`, as patterns like `api.example.com`
+    /// or `*.example.com`. Empty means this computer only (localhost,
+    /// 127.0.0.1, ::1). The app and `crane-cli run` do not use it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secret_hosts: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -281,7 +287,7 @@ mod tests {
         Var { name: name.into(), value: String::new(), secret: true }
     }
     fn env(id: &str, name: &str, vars: Vec<Var>) -> Environment {
-        Environment { id: id.into(), name: name.into(), production: false, vars, network: Network::default(), headers: vec![] }
+        Environment { id: id.into(), name: name.into(), production: false, vars, network: Network::default(), headers: vec![], secret_hosts: vec![] }
     }
     fn spec(url: &str) -> RequestSpec {
         RequestSpec { method: "GET".into(), url: url.into(), headers: vec![], body: None }

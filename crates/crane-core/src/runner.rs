@@ -6,7 +6,7 @@
 //! secrets: they are hidden in answers, errors and check details.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use serde::Serialize;
@@ -22,6 +22,10 @@ use crate::{SendOptions, send};
 const FAILING_STATUS: u16 = 400;
 /// The environment id used for a run without an environment.
 const NO_ENV: &str = "run";
+/// How much of a failed answer's body an [`Outcome`] keeps, in characters.
+const EXCERPT_CHARS: usize = 600;
+/// Where secrets may go when an environment names no `secret_hosts`.
+pub const LOOPBACK_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "::1"];
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +41,9 @@ pub struct Outcome {
     /// Names of the variables it saved for later requests.
     pub saved: Vec<String>,
     pub passed: bool,
+    /// The start of the answer's body when it failed, secrets hidden.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub excerpt: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -63,6 +70,18 @@ pub struct RunOptions<'a> {
     pub send: SendOptions,
     /// Stop at the first failure.
     pub bail: bool,
+    /// Lock secrets to their environment's `secret_hosts` (this computer
+    /// when it has none): a request that carries a secret is not sent
+    /// anywhere else, nor redirected there. For runs started by agents.
+    pub lock_secrets: bool,
+}
+
+/// The hosts `env`'s secrets may go to under [`RunOptions::lock_secrets`].
+pub fn secret_hosts(env: Option<&Environment>) -> Vec<String> {
+    match env {
+        Some(e) if !e.secret_hosts.is_empty() => e.secret_hosts.clone(),
+        _ => LOOPBACK_HOSTS.iter().map(|h| h.to_string()).collect(),
+    }
 }
 
 /// Every request in the collection, in path order, so `01-login.http`
@@ -112,6 +131,7 @@ fn with_run_vars(env: &Option<Environment>, run: &HashMap<String, String>) -> En
         vars: vec![],
         network: Default::default(),
         headers: vec![],
+        secret_hosts: vec![],
     });
     for name in run.keys() {
         e.vars.retain(|v| &v.name != name);
@@ -123,11 +143,12 @@ fn with_run_vars(env: &Option<Environment>, run: &HashMap<String, String>) -> En
 pub async fn run(col: &Collection, paths: &[String], opts: RunOptions<'_>, mut on_outcome: impl FnMut(&Outcome)) -> Report {
     let started = Instant::now();
     let store = RunStore { run: Mutex::new(opts.vars.iter().cloned().collect()), inner: opts.store };
+    let lock = opts.lock_secrets.then(|| Arc::new(secret_hosts(opts.env.as_ref())));
     let mut outcomes = Vec::new();
     for path in paths {
         let run_vars = store.run.lock().map(|m| m.clone()).unwrap_or_default();
         let env = with_run_vars(&opts.env, &run_vars);
-        let outcome = run_one(col, path, &env, &store, &run_vars, &opts.send).await;
+        let outcome = run_one(col, path, &env, &store, &run_vars, &opts.send, lock.as_ref()).await;
         let saved: Vec<(String, String)> = outcome.1;
         if let Ok(mut m) = store.run.lock() {
             m.extend(saved);
@@ -149,6 +170,7 @@ async fn run_one(
     store: &RunStore<'_>,
     run_vars: &HashMap<String, String>,
     base: &SendOptions,
+    lock: Option<&Arc<Vec<String>>>,
 ) -> (Outcome, Vec<(String, String)>) {
     let mut out = Outcome {
         path: path.into(),
@@ -160,6 +182,7 @@ async fn run_one(
         checks: vec![],
         saved: vec![],
         passed: false,
+        excerpt: None,
     };
     let saved_req = match col.read(path) {
         Ok(r) => r.request,
@@ -180,7 +203,9 @@ async fn run_one(
     // Hide every run value, not only the ones this request used.
     let mut secrets = resolved.secrets.clone();
     secrets.extend(run_vars.iter().map(|(k, v)| (k.clone(), v.clone())));
-    let opts = SendOptions { network: resolved.network.clone(), ..base.clone() };
+    // Only requests that carry a secret are held to the lock.
+    let secret_hosts = lock.filter(|_| !resolved.secrets.is_empty()).cloned();
+    let opts = SendOptions { network: resolved.network.clone(), secret_hosts, ..base.clone() };
     let res = match send(&resolved.spec, &opts).await {
         Ok(r) => r,
         Err(e) => {
@@ -202,7 +227,21 @@ async fn run_one(
         }
     }
     out.passed = if out.checks.is_empty() { res.status < FAILING_STATUS } else { out.checks.iter().all(|c| c.passed) };
+    if !out.passed {
+        // Values saved from this very answer are secrets too.
+        secrets.extend(kept.iter().cloned());
+        out.excerpt = res.body.as_deref().map(|b| excerpt(&mask(b, &secrets)));
+    }
     (out, kept)
+}
+
+/// The first [`EXCERPT_CHARS`] characters, with a mark when cut.
+fn excerpt(body: &str) -> String {
+    let body = body.trim();
+    match body.char_indices().nth(EXCERPT_CHARS) {
+        Some((at, _)) => format!("{}…", &body[..at]),
+        None => body.to_string(),
+    }
 }
 
 /// Runs `@expect` lines against an answer that still has its secrets in it.

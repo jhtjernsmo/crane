@@ -62,6 +62,7 @@ mod tests {
             checks: vec![],
             saved: vec![],
             passed: true,
+            excerpt: None,
         };
         let bad = Outcome {
             path: "b<&>.http".into(),

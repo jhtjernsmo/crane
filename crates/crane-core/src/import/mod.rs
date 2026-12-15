@@ -277,7 +277,15 @@ fn add_environments(envs: &EnvFile, list: &[ImportedEnv], notes: &mut Notes, rep
             }
             vars.push(Var { name: v.name.clone(), value: if secret { String::new() } else { v.value.clone() }, secret });
         }
-        next.environments.push(Environment { id, name: name.clone(), production: false, vars, network: Default::default(), headers: vec![] });
+        next.environments.push(Environment {
+            id,
+            name: name.clone(),
+            production: false,
+            vars,
+            network: Default::default(),
+            headers: vec![],
+            secret_hosts: vec![],
+        });
         report.environments.push(name);
     }
     if next.active.is_none() {

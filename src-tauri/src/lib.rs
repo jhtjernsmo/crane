@@ -164,6 +164,7 @@ async fn run_collection(
         vars: vec![],
         send: SendOptions { timeout: REQUEST_TIMEOUT, policy: Arc::clone(&state.policy), ..SendOptions::default() },
         bail: false,
+        lock_secrets: false,
     };
     Ok(crane_core::runner::run(&col, &paths, opts, |_| {}).await)
 }

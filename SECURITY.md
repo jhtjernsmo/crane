@@ -53,6 +53,10 @@ You might clone a repository with `.http` files and a `crane.toml` written by so
 
 **Limits:** a `crane.toml` you start can run any image it names. See the next section.
 
+### An AI agent driving Crane
+
+`crane-cli mcp` gives agents three tools: start a stack, run requests, read failures. Secrets are hidden in everything they return, a request carrying a secret is only sent to the hosts its environment allows (this computer by default, redirects included), and production environments are refused. These rules hold for the MCP tools only: an agent with a shell can do what any program running as you can. [docs/mcp.md](docs/mcp.md#limits) lists the limits, including secrets that come back encoded and checks used as an oracle.
+
 ### An untrusted container image
 
 Crane's container engine (`crates/crane-box`) runs images rootless:
