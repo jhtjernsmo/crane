@@ -76,6 +76,8 @@ export interface Environment {
   network?: Network
   /** Sent with every request that does not set the same header itself. */
   headers?: Header[]
+  /** Hosts its secrets may go to when an agent runs requests (crane-cli mcp). Kept as it is. */
+  secretHosts?: string[]
 }
 
 export interface EnvFile {
@@ -387,6 +389,8 @@ export interface Outcome {
   checks: CheckResult[]
   saved: string[]
   passed: boolean
+  /** The start of a failed answer's body, secrets hidden. */
+  excerpt?: string
 }
 
 export interface Report {

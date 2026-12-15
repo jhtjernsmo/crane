@@ -4,6 +4,7 @@
 
 mod args;
 mod junit;
+mod mcp;
 mod output;
 
 use std::path::{Path, PathBuf};
@@ -34,6 +35,15 @@ fn main() -> ExitCode {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
                     eprintln!("crane-cli: {e}");
+                    ExitCode::from(2)
+                }
+            };
+        }
+        Ok(Command::Mcp(m)) => {
+            return match mcp::serve(m.envs) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("crane-cli mcp: {e}");
                     ExitCode::from(2)
                 }
             };
@@ -82,13 +92,27 @@ fn default_env_file() -> Option<PathBuf> {
 
 fn pick_env(a: &Args) -> Result<Option<Environment>, String> {
     let Some(wanted) = &a.env else { return Ok(None) };
-    let file = a.envs.clone().or_else(default_env_file).ok_or("Could not find the environments file; pass it with --envs.")?;
-    let envs = EnvFile::load(&file).map_err(|e| e.to_string())?;
-    envs.environments
+    find_env(a.envs.as_deref(), wanted).map(Some)
+}
+
+/// The environment called `wanted` (by name or id), from `envs` or the app's file.
+fn find_env(envs: Option<&Path>, wanted: &str) -> Result<Environment, String> {
+    let file = envs.map(Path::to_path_buf).or_else(default_env_file).ok_or("Could not find the environments file; pass it with --envs.")?;
+    let list = EnvFile::load(&file).map_err(|e| e.to_string())?;
+    list.environments
         .into_iter()
-        .find(|e| e.id == *wanted || e.name.eq_ignore_ascii_case(wanted))
-        .map(Some)
+        .find(|e| e.id == wanted || e.name.eq_ignore_ascii_case(wanted))
         .ok_or_else(|| format!("There is no environment called {wanted} in {}.", file.display()))
+}
+
+/// `CRANE_VAR_<name>` variables from this process's environment.
+fn vars_from_env() -> Vec<(String, String)> {
+    std::env::vars().filter_map(|(k, v)| k.strip_prefix(VAR_PREFIX).map(|n| (n.to_string(), v))).collect()
+}
+
+/// How many of these requests change data (POST, PUT, PATCH, DELETE).
+fn count_writes(col: &Collection, paths: &[String]) -> usize {
+    paths.iter().filter_map(|p| col.read(p).ok()).filter(|r| WRITE_METHODS.contains(&r.request.method.trim().to_ascii_uppercase().as_str())).count()
 }
 
 /// Secret variables of an environment come from the system keyring. In CI
@@ -139,12 +163,12 @@ async fn run_cli(a: Args) -> Result<bool, String> {
     if let Some(e) = env.as_ref().filter(|e| e.production)
         && !a.yes_production
     {
-        let writes = paths.iter().filter_map(|p| col.read(p).ok()).filter(|r| WRITE_METHODS.contains(&r.request.method.as_str())).count();
+        let writes = count_writes(&col, &paths);
         if writes > 0 {
             return Err(format!("{} is a production environment and {writes} request(s) change data. Add --yes-production if you mean it.", e.name));
         }
     }
-    let mut vars: Vec<(String, String)> = std::env::vars().filter_map(|(k, v)| k.strip_prefix(VAR_PREFIX).map(|n| (n.to_string(), v))).collect();
+    let mut vars = vars_from_env();
     vars.extend(a.vars.clone());
 
     let policy = std::sync::Arc::new(crane_core::policy::Policy::load_system());
@@ -158,7 +182,12 @@ async fn run_cli(a: Args) -> Result<bool, String> {
     out.header(&col.name(), env.as_ref().map(|e| e.name.as_str()), paths.len());
 
     #[cfg(target_os = "linux")]
-    let stack = if a.stack { Some(start_stack(&col, env.as_ref(), &vars, &out).await?) } else { None };
+    let stack = if a.stack {
+        out.note("Starting the stack from crane.toml");
+        Some(start_stack(col.root(), env.as_ref(), &vars, store().as_ref(), &|line| out.note(line)).await?)
+    } else {
+        None
+    };
     #[cfg(not(target_os = "linux"))]
     if a.stack {
         return Err("--stack needs Linux for now.".into());
@@ -171,6 +200,7 @@ async fn run_cli(a: Args) -> Result<bool, String> {
         vars,
         send: SendOptions { timeout: Duration::from_secs(a.timeout), policy, ..SendOptions::default() },
         bail: a.bail,
+        lock_secrets: false,
     };
     let report = run(&col, &paths, opts, |o| out.outcome(o)).await;
     out.summary(&report);
@@ -187,19 +217,21 @@ async fn run_cli(a: Args) -> Result<bool, String> {
     Ok(report.failed() == 0)
 }
 
+/// Starts the services in `folder`'s crane.toml, filling `{{variables}}`
+/// from `vars` first, then `env` (secrets from `store`). `note` hears progress.
 #[cfg(target_os = "linux")]
 async fn start_stack(
-    col: &Collection,
+    folder: &Path,
     env: Option<&Environment>,
     vars: &[(String, String)],
-    out: &output::Printer,
+    store: &dyn SecretStore,
+    note: &(dyn Fn(&str) + Sync),
 ) -> Result<(crane_box::engine::Engine, crane_box::stack::run::RunningStack), String> {
     use crane_box::stack::{FILE, StackFile};
-    let text = std::fs::read_to_string(col.root().join(FILE)).map_err(|_| format!("--stack needs a {FILE} in {}.", col.root().display()))?;
+    let text = std::fs::read_to_string(folder.join(FILE)).map_err(|_| format!("Starting a stack needs a {FILE} in {}.", folder.display()))?;
     let file = StackFile::parse(&text)?;
     let base = default_env_file().and_then(|p| p.parent().map(|d| d.join("containers"))).ok_or("No folder for container files.")?;
     let engine = crane_box::engine::Engine::new(base, crane_box::engine::Helper::this_program().map_err(|e| e.to_string())?);
-    let store = store();
     let lookup = |name: &str| -> Option<String> {
         if let Some((_, v)) = vars.iter().find(|(k, _)| k == name) {
             return Some(v.clone());
@@ -209,9 +241,7 @@ async fn start_stack(
         if var.secret { store.get(&e.id, name).ok().flatten() } else { Some(var.value.clone()) }
     };
     let fill = |text: &str| crane_core::vars::substitute(text, &lookup).map_err(|missing| format!("No value for {}.", missing.join(", ")));
-    out.note("Starting the stack from crane.toml");
-    let running = crane_box::stack::run::up(&engine, &file, col.root(), &fill, &|ev| out.note(&format!("{}: {}", ev.service, ev.step)))
-        .await
-        .map_err(|e| e.to_string())?;
+    let running =
+        crane_box::stack::run::up(&engine, &file, folder, &fill, &|ev| note(&format!("{}: {}", ev.service, ev.step))).await.map_err(|e| e.to_string())?;
     Ok((engine, running))
 }

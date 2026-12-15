@@ -121,17 +121,23 @@ impl Policy {
 
     /// Whether requests may go to `host`.
     pub fn host_allowed(&self, host: &str) -> bool {
-        let host = host.trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase();
-        if self.blocked_hosts.iter().any(|p| matches(p, &host)) {
+        if host_in(&self.blocked_hosts, host) {
             return false;
         }
-        self.allowed_hosts.as_ref().is_none_or(|list| list.iter().any(|p| matches(p, &host)))
+        self.allowed_hosts.as_ref().is_none_or(|list| host_in(list, host))
     }
 
     pub fn check_url(&self, url: &reqwest::Url) -> Result<(), String> {
         let host = url.host_str().unwrap_or_default();
         if self.host_allowed(host) { Ok(()) } else { Err(self.refusal(&format!("Sending to {host}"))) }
     }
+}
+
+/// Whether `host` matches one of `patterns`. IPv6 hosts may come in
+/// brackets, as in URLs; case does not matter.
+pub fn host_in(patterns: &[String], host: &str) -> bool {
+    let host = host.trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase();
+    patterns.iter().any(|p| matches(p, &host))
 }
 
 /// `*.example.com` matches `api.example.com` and `example.com` itself.
@@ -202,6 +208,15 @@ containers = false
 
         let unknown = policy("allow_everything = true");
         assert!(unknown.problem.is_some(), "unknown rules are mistakes, not ignored");
+    }
+
+    #[test]
+    fn matches_hosts_against_a_list() {
+        let list = vec!["*.example.com".to_string(), "::1".to_string()];
+        assert!(host_in(&list, "API.example.com"));
+        assert!(host_in(&list, "[::1]"));
+        assert!(!host_in(&list, "example.com.evil.dev"));
+        assert!(!host_in(&[], "localhost"));
     }
 
     #[test]

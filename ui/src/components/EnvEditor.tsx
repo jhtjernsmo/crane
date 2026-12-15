@@ -24,6 +24,8 @@ interface EditEnv {
   vars: EditVar[]
   network: Network
   headers: Row[]
+  /** Not edited here (yet), but kept when saving. */
+  secretHosts?: string[]
 }
 
 let nextKey = 1
@@ -172,6 +174,7 @@ export function EnvEditor({ envs, onClose, onLeave, onDirty, insecureOff = null 
         network: e.network,
         vars: kept(e).map((v) => ({ name: v.name.trim(), value: v.secret ? '' : v.value, secret: v.secret })),
         headers: e.headers.filter((h) => h.name.trim() !== '').map((h) => ({ name: h.name.trim(), value: h.value })),
+        ...(e.secretHosts?.length ? { secretHosts: e.secretHosts } : {}),
       })),
     }
     const secrets = list.flatMap((e) =>

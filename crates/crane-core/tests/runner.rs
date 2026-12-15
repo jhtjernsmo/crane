@@ -6,7 +6,7 @@ use std::thread;
 
 use crane_core::SendOptions;
 use crane_core::collection::Collection;
-use crane_core::env::{Environment, MemorySecrets, Var};
+use crane_core::env::{Environment, MemorySecrets, SecretStore, Var};
 use crane_core::runner::{RunOptions, request_paths, run};
 
 const TOKEN: &str = "tk-secret-123";
@@ -81,12 +81,15 @@ async fn runs_a_collection_in_order_with_saved_values_and_checks() {
         vars: vec![Var { name: "base".into(), value: base, secret: false }],
         network: Default::default(),
         headers: vec![],
+        secret_hosts: vec![],
     };
     let store = MemorySecrets::default();
     let mut seen = Vec::new();
     let report =
-        run(&col, &paths, RunOptions { env: Some(env), store: &store, vars: vec![], send: SendOptions::default(), bail: false }, |o| seen.push(o.name.clone()))
-            .await;
+        run(&col, &paths, RunOptions { env: Some(env), store: &store, vars: vec![], send: SendOptions::default(), bail: false, lock_secrets: false }, |o| {
+            seen.push(o.name.clone())
+        })
+        .await;
 
     assert_eq!(seen, ["Log in", "Who am I", "03-missing"]);
     let [login, me, missing] = &report.outcomes[..] else { panic!("{report:?}") };
@@ -102,6 +105,74 @@ async fn runs_a_collection_in_order_with_saved_values_and_checks() {
     assert_eq!((missing.status, missing.passed), (Some(404), false), "no checks: 4xx fails");
     assert_eq!((report.passed(), report.failed()), (1, 2));
     assert!(!format!("{report:?}").contains(TOKEN));
+    assert_eq!(login.excerpt, None, "passed requests keep no body");
+    assert_eq!(me.excerpt.as_deref(), Some(r#"{"name":"Ada","echo":"‹token hidden›"}"#));
+}
+
+fn env_with(vars: Vec<Var>, secret_hosts: &[&str]) -> Environment {
+    Environment {
+        id: "local".into(),
+        name: "Local".into(),
+        production: false,
+        vars,
+        network: Default::default(),
+        headers: vec![],
+        secret_hosts: secret_hosts.iter().map(|h| h.to_string()).collect(),
+    }
+}
+
+fn plain(name: &str, value: &str) -> Var {
+    Var { name: name.into(), value: value.into(), secret: false }
+}
+
+#[tokio::test]
+async fn a_failed_answer_hides_a_value_it_saves_itself() {
+    let base = api();
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), "login.http", "# @expect status 201\n# @save token = json $.token\nPOST {{base}}/login\n");
+    let col = Collection::open(dir.path()).unwrap();
+    let store = MemorySecrets::default();
+    let env = env_with(vec![plain("base", &base)], &[]);
+    let report = run(
+        &col,
+        &["login.http".into()],
+        RunOptions { env: Some(env), store: &store, vars: vec![], send: SendOptions::default(), bail: false, lock_secrets: true },
+        |_| {},
+    )
+    .await;
+    let excerpt = report.outcomes[0].excerpt.as_deref().unwrap();
+    assert_eq!(excerpt, r#"{"token":"‹token hidden›"}"#);
+}
+
+#[tokio::test]
+async fn locked_secrets_only_go_to_allowed_hosts() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), "a-secret.http", "GET {{base}}/me\nAuthorization: Bearer {{token}}\n");
+    write(dir.path(), "b-plain.http", "GET {{base}}/open\n");
+    let col = Collection::open(dir.path()).unwrap();
+    let paths = request_paths(&col.tree().unwrap());
+    let store = MemorySecrets::default();
+    store.set("local", "token", TOKEN).unwrap();
+    let vars = vec![plain("base", "http://crane-lock.invalid"), Var { name: "token".into(), value: String::new(), secret: true }];
+    let go = |hosts: &'static [&'static str], lock: bool| {
+        let env = env_with(vars.clone(), hosts);
+        let (col, paths, store) = (&col, &paths, &store);
+        async move {
+            run(col, paths, RunOptions { env: Some(env), store, vars: vec![], send: SendOptions::default(), bail: false, lock_secrets: lock }, |_| {}).await
+        }
+    };
+
+    // No secretHosts: this computer only. The request with the secret is
+    // never sent; the one without is (and fails on the made-up host).
+    let locked = go(&[], true).await;
+    let [secret, open] = &locked.outcomes[..] else { panic!() };
+    assert!(secret.error.as_deref().unwrap().starts_with("Not sent: this request carries a secret, and crane-lock.invalid"), "{secret:?}");
+    assert!(!open.error.as_deref().unwrap().contains("Not sent"), "{open:?}");
+
+    // Named in secretHosts, or not locked at all: it is sent.
+    for r in [go(&["*.invalid"], true).await, go(&[], false).await] {
+        assert!(!r.outcomes[0].error.as_deref().unwrap().contains("Not sent"), "{r:?}");
+    }
 }
 
 #[tokio::test]
@@ -115,7 +186,7 @@ async fn bails_out_at_the_first_failure() {
     let report = run(
         &col,
         &request_paths(&col.tree().unwrap()),
-        RunOptions { env: None, store: &store, vars: vec![("base".into(), base)], send: SendOptions::default(), bail: true },
+        RunOptions { env: None, store: &store, vars: vec![("base".into(), base)], send: SendOptions::default(), bail: true, lock_secrets: false },
         |_| {},
     )
     .await;
@@ -128,6 +199,12 @@ async fn explains_missing_variables() {
     write(dir.path(), "a.http", "GET {{base}}/x\n");
     let col = Collection::open(dir.path()).unwrap();
     let store = MemorySecrets::default();
-    let report = run(&col, &["a.http".into()], RunOptions { env: None, store: &store, vars: vec![], send: SendOptions::default(), bail: false }, |_| {}).await;
+    let report = run(
+        &col,
+        &["a.http".into()],
+        RunOptions { env: None, store: &store, vars: vec![], send: SendOptions::default(), bail: false, lock_secrets: false },
+        |_| {},
+    )
+    .await;
     assert!(report.outcomes[0].error.as_deref().unwrap().contains("{{base}}"), "{report:?}");
 }
